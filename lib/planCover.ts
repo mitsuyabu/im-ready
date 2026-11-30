@@ -13,8 +13,12 @@
 
 export type PlanCoverKey = "sydney" | "melbourne" | "brisbane" | "goldcoast" | "cairns" | "perth";
 
-/** lib/data/cities.ts の AUSTRALIA_CITIES と対応する英語表記・日本語表記のエイリアス */
-const CITY_ALIASES: Record<PlanCoverKey, string[]> = {
+/**
+ * lib/data/cities.ts の AUSTRALIA_CITIES と対応する英語表記・日本語表記のエイリアス。
+ * **都市の表記ゆれを持ってよいのはこの表だけ**（画面ごとに別の対応表を作らない）。
+ * 対応都市を増やすときは、ここと各画面の画像表にだけ追記すればよい。
+ */
+export const CITY_ALIASES: Record<PlanCoverKey, string[]> = {
   sydney: ["sydney", "シドニー"],
   melbourne: ["melbourne", "メルボルン"],
   brisbane: ["brisbane", "ブリスベン"],
@@ -23,29 +27,61 @@ const CITY_ALIASES: Record<PlanCoverKey, string[]> = {
   perth: ["perth", "パース"],
 };
 
+/**
+ * 説明文が始まる区切り（強）。半角スペースは含めない（"Gold Coast" の語内スペースを割らないため）。
+ * 都市判定（resolvePlanCoverKey）と表示用の短縮（firstPhrase）で同じ区切りを使う。
+ */
+const DESCRIPTION_DELIMITERS = /[。、，,.．（(／/・\n]/;
+
+/**
+ * free text の先頭トークンだけ（都市名・時期など、1 語相当を取り出す用）。取れなければ trim 全体。
+ * 表示用の短縮にも使うため、lib/planHeroImage.ts からそのまま re-export している
+ *（表示に出る都市名と、画像の判定に使う都市名を必ず同じ切り出しにするため）。
+ */
+export function firstPhrase(text: string): string {
+  const head = text.trim().split(DESCRIPTION_DELIMITERS)[0].trim();
+  return head.length > 0 ? head : text.trim();
+}
+
 /** 空白の連続・前後空白・英字の大文字小文字だけを揃える。表記そのものの意味解釈はしない */
 function normalize(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 /**
- * preferredCityの文字列から対応するcover keyを決定的に返す。
- * 一致しない場合はnull（呼び出し側でfallback表示にする）。
+ * 正規化済みエイリアス → cover key の逆引き表。CITY_ALIASES から機械的に作るので、
+ * 都市を増やすときに書き足す場所は CITY_ALIASES の 1 か所だけでよい。
+ * 同じ表記が 2 都市に重複していないことは scripts/test-plan-city-image.ts が検証する。
+ */
+const KEY_BY_ALIAS: ReadonlyMap<string, PlanCoverKey> = new Map(
+  (Object.entries(CITY_ALIASES) as [PlanCoverKey, string[]][]).flatMap(([key, aliases]) =>
+    aliases.map((alias) => [normalize(alias), key] as [string, PlanCoverKey]),
+  ),
+);
+
+/**
+ * preferredCity の文字列から対応する cover key を決定的に返す。
+ * 一致しない場合は null（呼び出し側で fallback 表示にする）。
+ *
+ * **このサービスで「自由記述の行き先 → 都市」を判定する唯一の実装**。
+ * My Page のカバー画像 / Plan Home のヒーロー画像 / My Plan の背景 / AI 相談のサムネイル /
+ * 都市ガイド文 / 都市リファレンスは、すべてこの関数を通って同じ都市になる。
+ *
+ * preferredCity は自由記述なので、「パース（シドニーより物価が安い）」のように
+ * **別の都市名を含む理由文が続くことがある**。そのため判定は次の 2 段だけに限定する:
+ *   1. 説明文が始まる区切りで切った **先頭の都市名トークン** だけを見る
+ *   2. そのトークンと alias の **完全一致** だけを認める（部分一致は一切しない）
+ *
+ * 部分一致を許すと、上の例が sydney になり、画面に出ている都市名（先頭トークン＝パース）と
+ * 画像が食い違う。エイリアス側への部分一致（"s" → sydney、"ー" → sydney）も同時に防ぐ。
+ * 先頭トークンが都市名でない長文（"西オーストラリアの落ち着いた街"）は、
+ * 他都市の画像を出すより null を返して中立の既定デザインへ倒す方を選ぶ。
  */
 export function resolvePlanCoverKey(preferredCity: string | null | undefined): PlanCoverKey | null {
   if (!preferredCity) return null;
-  const normalized = normalize(preferredCity);
-  if (!normalized) return null;
-
-  for (const [key, aliases] of Object.entries(CITY_ALIASES) as [PlanCoverKey, string[]][]) {
-    for (const alias of aliases) {
-      const normalizedAlias = normalize(alias);
-      if (normalized === normalizedAlias || normalized.includes(normalizedAlias) || normalizedAlias.includes(normalized)) {
-        return key;
-      }
-    }
-  }
-  return null;
+  const head = normalize(preferredCity.split(DESCRIPTION_DELIMITERS)[0]);
+  if (!head) return null;
+  return KEY_BY_ALIAS.get(head) ?? null;
 }
 
 const COVER_BASE_PATH = "/plan-covers";

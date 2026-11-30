@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { getPlanHeroImage, toCityChipText, toDepartureHeroText } from "@/lib/planHeroImage";
+import { getPlanHeroImage, planHeroV2Art, toCityChipText, toDepartureHeroText } from "@/lib/planHeroImage";
 import EditablePlanTitle from "@/components/EditablePlanTitle";
 
 /**
@@ -36,6 +36,13 @@ const GRAIN =
  * ごく軽い紙の浮き。白／半透明白は使わない。 */
 const CHIP_CLASS =
   "inline-flex items-center gap-2 rounded-full border border-[#b8ad9d] bg-[#f7f2e8] px-4 py-2.5 text-sm font-medium leading-none text-[#24324a] shadow-[0_1px_2px_rgba(66,55,42,0.08)] sm:text-base";
+
+/**
+ * v2 画像（額縁の無いリアル寄りの風景）の上に置く chip。
+ * 白を基調とした現在のサービスデザインに合わせ、生成りではなく白地 ＋ 共通の border 色にする。
+ */
+const CHIP_CLASS_V2 =
+  "inline-flex items-center gap-2 rounded-full border border-[var(--mk-border)] bg-white/90 px-3 py-2.5 text-sm font-medium leading-none text-[var(--mk-ink)] shadow-[0_1px_2px_rgba(20,30,45,0.06)] backdrop-blur-[2px] sm:px-4 sm:text-base";
 
 // chip 表示用の短文化（都市名だけ／出発まであと◯ヶ月）は lib/planHeroImage.ts の
 // toCityChipText / toDepartureHeroText を共通利用する（「このPlanについて」カードも同じ helper）。
@@ -86,30 +93,49 @@ function CalendarIcon({ className }: { className?: string }) {
  */
 function HeroCopy({
   cityGuideDescription,
-}: Pick<HeroProps, "cityGuideDescription">) {
+  v2 = false,
+}: Pick<HeroProps, "cityGuideDescription"> & { v2?: boolean }) {
   return (
     <div className="mt-3 max-w-md sm:max-w-lg">
-      <p className="text-[15px] leading-[1.7] text-[#3f3a33] sm:text-[16px]">
+      <p
+        className={
+          v2
+            ? "text-[15px] leading-[1.7] text-[var(--mk-body)] sm:text-[16px]"
+            : "text-[15px] leading-[1.7] text-[#3f3a33] sm:text-[16px]"
+        }
+      >
         {cityGuideDescription || SUBTITLE}
       </p>
     </div>
   );
 }
 
-function Chips({ city, departureTiming }: Pick<HeroProps, "city" | "departureTiming">) {
+function Chips({
+  city,
+  departureTiming,
+  v2 = false,
+}: Pick<HeroProps, "city" | "departureTiming"> & { v2?: boolean }) {
   const hasChips = Boolean(city || departureTiming);
+  const chip = v2 ? CHIP_CLASS_V2 : CHIP_CLASS;
   return (
     // 横並びではなく縦積み。上に location、下に departure。
-    <div className="mt-5 flex flex-col items-start gap-3">
-      {!hasChips && <span className={CHIP_CLASS}>{FALLBACK_CHIP}</span>}
+    // v2 だけ、狭い画面では横に並べて縦の占有を減らす（都市側に高さを譲る）。
+    <div
+      className={
+        v2
+          ? "mt-4 flex flex-wrap items-start gap-2 sm:mt-5 sm:flex-col sm:gap-3"
+          : "mt-5 flex flex-col items-start gap-3"
+      }
+    >
+      {!hasChips && <span className={chip}>{FALLBACK_CHIP}</span>}
       {city && (
-        <span className={CHIP_CLASS}>
+        <span className={chip}>
           <PinIcon className="h-4 w-4 shrink-0" />
           {toCityChipText(city)}
         </span>
       )}
       {departureTiming && (
-        <span className={CHIP_CLASS}>
+        <span className={chip}>
           <CalendarIcon className="h-4 w-4 shrink-0" />
           {toDepartureHeroText(departureTiming)}
         </span>
@@ -141,6 +167,80 @@ function CityImageHero({
   cityGuideDescription,
   src,
 }: HeroProps & { src: string }) {
+  // v2（額縁の無いリアル寄りの風景）は、旧画像とは見せ方のルールが違う。
+  // モバイル用画像も object-position も lib/planHeroImage.ts が持っていて、
+  // ここでは都市名を見ない（都市ごとのコンポーネントは作らない）。
+  const art = planHeroV2Art(src);
+
+  if (art) {
+    return (
+      // 地色は白（旧画像のような額縁・生成りの地は作らない）。角丸は他カードと同じ。
+      <div className="relative overflow-hidden rounded-[24px] bg-white">
+        {/*
+          mobile（< sm）だけ、画像とテキストを**縦に積む**。
+          横長のまま文字を重ねると、一番見せたい高層ビル群が文字の下に隠れてしまうため
+          （画面幅が狭いと object-position の調整だけでは両立できない）。
+          画像はモバイル専用のトリミング（右側＝都市・海岸線だけを切り出したもの）を使い、
+          拡大はせず object-cover のみ。
+        */}
+        <div className="relative h-[190px] w-full sm:hidden">
+          <Image
+            src={art.mobileSrc}
+            alt=""
+            fill
+            priority
+            /*
+             * mobile 用と sm 以上用の 2 枚を CSS で出し分けているため、表示されない側も
+             * priority のぶん取得されてしまう。sizes で「sm 以上では 1px しか要らない」と
+             * 伝えることで、取得されるのは srcset の最小候補（数 KB）だけになる。
+             * display される帯域（< sm）の指定は 100vw のままなので画質は変わらない。
+             */
+            sizes="(min-width: 640px) 1px, 100vw"
+            className={`object-cover ${art.mobileObjectClass}`}
+          />
+        </div>
+
+        {/* sm 以上は従来どおりの 1 枚もの（左に文字・右に景色）。
+            mobile 用と 2 枚を CSS で出し分けており、表示されない側も priority のぶん取得される。
+            Hero は LCP になるので表示の確実さを優先した（取得されるのは Next が最適化した
+            小さい派生ファイルで、元の webp がそのまま 2 枚落ちてくるわけではない）。 */}
+        <div className="relative sm:min-h-[280px]">
+          {/*
+            背景：行き先都市の画像。object-position は空と砂浜の余白を落として
+            ビル群が入る位置にする（sm はやや右寄り、lg は中央）。
+          */}
+          <Image
+            src={src}
+            alt=""
+            fill
+            priority
+            /* 同上。mobile では表示されないので 1px 扱いにして取得量を抑える。 */
+            sizes="(min-width: 1024px) 1024px, (min-width: 640px) 100vw, 1px"
+            className={`hidden object-cover sm:block ${art.objectClass}`}
+          />
+
+          {/* 文字の下（左側）だけを白く起こす。画像の色と夕景の空気感を残したいので全面には敷かない。
+              mobile は画像に重ならないので、この overlay 自体を出さない。 */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-white/85 via-white/35 to-transparent sm:block"
+          />
+
+          {/* 本文。mobile は画像の下の白地、sm 以上は左の余白の上で縦中央。 */}
+          <div className="relative z-10 flex flex-col px-5 pb-6 pt-5 sm:min-h-[280px] sm:max-w-[58%] sm:justify-center sm:py-12 sm:pl-[8%] sm:pr-4">
+            <EditablePlanTitle
+              planId={planId}
+              initialTitle={title}
+              headingClassName={`${TITLE_SIZE} font-bold leading-[1.15] tracking-tight text-[var(--mk-ink)]`}
+            />
+            <HeroCopy cityGuideDescription={cityGuideDescription} v2 />
+            <Chips city={city} departureTiming={departureTiming} v2 />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative overflow-hidden rounded-[24px] bg-[#eef2f4]">
       <div className="relative min-h-[248px] sm:min-h-[280px]">
