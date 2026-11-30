@@ -160,12 +160,13 @@ console.log("Test 5: Worksheet 詳細はテーマ色を保ったまま文字階�
   assert(wsDetail.includes("mk-text whitespace-pre-line"), "質問の補足説明は共通の本文サイズ");
   assert(wsDetail.includes("[&_textarea]:leading-[1.75]"), "回答欄の行間をこの画面だけ広げている");
   assert(wsDetail.includes("[&_textarea]:text-[var(--mk-body)]"), "回答欄の文字色も共通トークン");
-  // 回答欄そのもの（共通コンポーネント）は変更していない
+  // 回答欄の見た目（余白・角丸・背景・枠線・文字サイズ）は共通コンポーネントのまま。
+  // 自動拡張の導入で resize-y → resize-none になった以外は、この画面専用の上書きを増やしていない。
   assert(
     worksheet.includes(
-      'className="mt-4 w-full resize-y rounded-xl border-[0.5px] border-worksheet-border bg-worksheet-surface px-3 py-2 text-base leading-relaxed text-worksheet-primary',
+      'className="mt-4 w-full resize-none rounded-xl border-[0.5px] border-worksheet-border bg-worksheet-surface px-3 py-2 text-base leading-relaxed text-worksheet-primary',
     ),
-    "共通の QuestionCard（匿名 Worksheet と共用）は変更していない",
+    "共通の QuestionCard の回答欄の見た目は維持（手動リサイズのみ自動拡張に置き換え）",
   );
   // 進捗の見せ方
   assert(wsDetail.includes("{answeredCount} / {total} 回答済み"), "回答済みの件数表示は維持");

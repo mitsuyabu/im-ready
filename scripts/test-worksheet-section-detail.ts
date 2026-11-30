@@ -180,8 +180,18 @@ console.log("Test 6: 匿名 Worksheet（/worksheet）の表示は変わってい
     worksheet.includes('grid-rows-[1fr] opacity-100'),
     "記入例の展開アニメーションも従来と同じ",
   );
-  // textarea（自動保存の入口）は従来のまま
-  assert(worksheet.includes("onChange={(e) => onTextChange(e.target.value)}"), "textarea の onChange は従来のまま");
+  // 自動保存の入口は従来のまま。回答欄は FreeTextAnswerField（自動拡張）経由になったが、
+  // onTextChange に渡る値も呼び出し回数も変わらない（高さを変えるだけで value には触れない）。
+  assert(
+    worksheet.includes("<FreeTextAnswerField") &&
+      worksheet.includes("value={textValue}") &&
+      worksheet.includes("onChange={onTextChange}"),
+    "回答欄は共通の FreeTextAnswerField に textValue / onTextChange をそのまま流している",
+  );
+  assert(
+    worksheet.includes("onChange={(e) => onChange(e.target.value)}"),
+    "textarea の onChange は従来どおり入力値をそのまま渡すだけ",
+  );
   assert(worksheet.includes('placeholder="あなたの言葉で、自由に書いてみてください"'), "placeholder を変えていない");
 }
 

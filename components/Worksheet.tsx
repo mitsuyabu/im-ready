@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { COMPROMISE_NONE_ID, type PriorityItem } from "@/lib/worksheetPriorities";
 import { type ChoiceOption } from "@/lib/worksheetNextStep";
 import {
@@ -805,6 +805,134 @@ export function QuestionExamples({
   );
 }
 
+/**
+ * freeText 回答欄の「通常時の最大高さ」（px）。
+ * 全文表示に必要な高さがこれを超えた回答欄にだけ「回答欄を広げる」を出す。
+ */
+const ANSWER_FIELD_MAX_HEIGHT = 240;
+
+/** SSR では useLayoutEffect が動かず警告になるため、サーバ描画時だけ useEffect に落とす。 */
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/**
+ * freeText の回答欄（全6カテゴリー共通。匿名 Worksheet とテーマ詳細の両方がこれを使う）。
+ *
+ * 入力量に応じて高さを自動調整し、通常時の最大高さ（240px）を超える長文のときだけ
+ * 右下に「回答欄を広げる／回答欄を縮める」を出す。
+ *
+ * 高さは文字数ではなく **実際の描画内容の高さ（scrollHeight）** で決める。
+ * 画面幅・改行・フォントによって必要な高さが変わるため、文字数では判断できない。
+ *
+ * 最小高さは従来どおり rows={4} の自然高さなので、未回答・短い回答の見た目は変わらない。
+ * value / onChange は従来の props をそのまま流すだけで、保存・Karte 同期・完了判定には触れない。
+ * 展開状態はこのコンポーネントの local state なので **回答欄ごとに独立**し、保存もしない。
+ */
+function FreeTextAnswerField({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  className: string;
+}) {
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  /** 「回答欄を広げる」ボタンの表示/非表示。再描画を挟まないよう state ではなく直接操作する。 */
+  const actionRef = useRef<HTMLDivElement | null>(null);
+  /** 縮小時にスクロール位置が飛ばないよう、切替直前の回答欄の viewport 上の位置を控える。 */
+  const anchorTopRef = useRef<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const textareaId = useId();
+
+  /**
+   * 高さの再計算。height をいったん auto に戻してから測る
+   * （前回設定した高さが残っていると、文章を削ったときに縮められないため）。
+   * useLayoutEffect の中で同期的に行うので、途中の高さが画面に出ることはない。
+   *
+   * ここでは value を一切書き換えないので、入力中のフォーカス・カーソル位置・
+   * 日本語 IME の変換には影響しない。
+   */
+  const resize = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const borders = el.offsetHeight - el.clientHeight; // border 分（box-sizing: border-box のため）
+    const minHeight = el.offsetHeight; // rows={4} の自然高さ = 従来と同じ最小高さ
+    const needed = el.scrollHeight + borders; // 全文を表示するのに必要な高さ
+    const cap = Math.max(ANSWER_FIELD_MAX_HEIGHT, minHeight); // 最小高さを下回らせない
+    const overflows = needed > cap;
+    const height = expanded
+      ? Math.max(needed, minHeight)
+      : Math.min(Math.max(needed, minHeight), cap);
+    el.style.height = `${height}px`;
+    // 展開中と、最大高さに収まっているときは内部スクロール不要。
+    // 通常時の長文は従来どおり回答欄の中でスクロールして読める。
+    el.style.overflowY = expanded || !overflows ? "hidden" : "auto";
+    if (actionRef.current) actionRef.current.style.display = overflows ? "flex" : "none";
+    // 文章を削って全文が最大高さに収まったら、展開状態そのものを解除する。
+    // 残したままだと、次に長文を書いたときに通常時の最大高さで止まらず一気に広がってしまう。
+    // 高さ自体はこの時点ですでに「必要な高さ（= 最大高さ以内）」なので、見た目は変わらない。
+    if (expanded && !overflows) setExpanded(false);
+  }, [expanded]);
+
+  // 入力のたび／外部から値が入ったとき（AI候補の採用・リロード後の復元）／展開切替のたびに測り直す。
+  useIsomorphicLayoutEffect(() => {
+    resize();
+    const anchorTop = anchorTopRef.current;
+    anchorTopRef.current = null;
+    const wrapper = wrapperRef.current;
+    if (anchorTop === null || !wrapper) return;
+    // 縮小でページが短くなるとブラウザがスクロール位置を詰めることがあるので、元の位置へ戻す。
+    const delta = wrapper.getBoundingClientRect().top - anchorTop;
+    if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
+  }, [resize, value]);
+
+  // 画面幅が変わると 1 行に入る文字数が変わるため、必要な高さも変わる。
+  useEffect(() => {
+    const onResize = () => resize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [resize]);
+
+  function toggleExpanded() {
+    anchorTopRef.current = wrapperRef.current?.getBoundingClientRect().top ?? null;
+    setExpanded((prev) => !prev);
+  }
+
+  return (
+    <div ref={wrapperRef}>
+      <textarea
+        ref={textareaRef}
+        id={textareaId}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={4}
+        placeholder={placeholder}
+        className={className}
+      />
+      {/* 補助的な操作なので、背景・枠線を持たないダークグレーのテキストボタンにする。
+          既定は非表示で、全文が最大高さに収まらない回答欄だけ resize() が表示に切り替える。 */}
+      <div ref={actionRef} className="justify-end" style={{ display: "none" }}>
+        <button
+          type="button"
+          onClick={toggleExpanded}
+          aria-expanded={expanded}
+          aria-controls={textareaId}
+          className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-medium text-worksheet-secondary transition-colors duration-150 hover:text-worksheet-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-worksheet-sage-hover"
+        >
+          {expanded ? "回答欄を縮める" : "回答欄を広げる"}
+          <ChevronDownIcon
+            className={`h-3.5 w-3.5 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+          />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function QuestionCard({
   question,
   index,
@@ -842,12 +970,11 @@ export function QuestionCard({
             />
           )}
 
-          <textarea
+          <FreeTextAnswerField
             value={textValue}
-            onChange={(e) => onTextChange(e.target.value)}
-            rows={4}
+            onChange={onTextChange}
             placeholder="あなたの言葉で、自由に書いてみてください"
-            className="mt-4 w-full resize-y rounded-xl border-[0.5px] border-worksheet-border bg-worksheet-surface px-3 py-2 text-base leading-relaxed text-worksheet-primary transition-shadow focus:border-worksheet-sage-hover focus:outline-none focus:ring-2 focus:ring-worksheet-sage-hover/50"
+            className="mt-4 w-full resize-none rounded-xl border-[0.5px] border-worksheet-border bg-worksheet-surface px-3 py-2 text-base leading-relaxed text-worksheet-primary transition-shadow focus:border-worksheet-sage-hover focus:outline-none focus:ring-2 focus:ring-worksheet-sage-hover/50"
           />
         </>
       )}
