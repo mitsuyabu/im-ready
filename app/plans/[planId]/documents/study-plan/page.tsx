@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loadPlanKarte } from "@/lib/planChat";
@@ -11,6 +10,7 @@ import { type PlanDocumentType } from "@/lib/planDocuments";
 import { DOCUMENT_ROLE_DEFINITIONS } from "@/lib/documentRoles";
 import BrandLogo from "@/components/BrandLogo";
 import PlanContextLabel from "@/components/PlanContextLabel";
+import PlanBackLink from "@/components/PlanBackLink";
 import StudyPlanGenerator from "@/components/StudyPlanGenerator";
 
 export const metadata: Metadata = {
@@ -103,14 +103,9 @@ export default async function StudyPlanPage({ params }: StudyPlanPageProps) {
       <div className="mx-auto max-w-5xl px-4 pt-8 pb-20 sm:px-6 sm:py-14 lg:px-8">
         {/* Header（Study Plan 専用。フォントは他画面と統一の sans） */}
         <div className="border-b border-[#e5dfd6] pb-6">
-          <Link
-            href={`/plans/${planId}/documents`}
-            className="inline-flex items-center gap-1 text-sm text-[#6f6a64] transition-colors hover:text-[#1c1c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e2b3d]/40"
-          >
-            <span aria-hidden>←</span> My Karte へ戻る
-          </Link>
+          <PlanBackLink href={`/plans/${planId}/documents`} label="My Karte へ戻る" />
 
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
             <div className="min-w-0">
               <PlanContextLabel planTitle={plan.title} />
               <p className="text-xs font-medium tracking-wide text-[#5f7050]">{roleDef.role}</p>

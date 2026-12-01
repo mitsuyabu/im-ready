@@ -11,6 +11,7 @@ import PlanTravelHero from "@/components/PlanTravelHero";
 import PlanJourneyRibbon from "@/components/PlanJourneyRibbon";
 import PlanWorksheetProgress from "@/components/PlanWorksheetProgress";
 import MobileBrandHeader from "@/components/MobileBrandHeader";
+import PlanBackLink from "@/components/PlanBackLink";
 import DeletePlanButton from "@/components/DeletePlanButton";
 import { toCityChipText, toDeparturePlanInfoText } from "@/lib/planHeroImage";
 
@@ -283,14 +284,9 @@ export default async function PlanPage({ params }: PlanPageProps) {
       </header>
 
       <div className="mx-auto max-w-7xl px-4 pb-12 pt-5 sm:px-6 sm:pb-16 sm:pt-6">
-        <Link
-          href="/mypage"
-          className="mk-sub-text font-medium text-[var(--mk-label)] underline decoration-[#c9ccc6] underline-offset-2 transition-colors hover:decoration-[var(--mk-ink)]"
-        >
-          ← マイページに戻る
-        </Link>
+        <PlanBackLink href="/mypage" label="マイページに戻る" />
 
-        <div className="mt-3">
+        <div>
           <PlanTravelHero
             planId={typedPlan.id}
             title={typedPlan.title}

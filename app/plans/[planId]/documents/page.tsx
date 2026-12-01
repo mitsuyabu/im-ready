@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatLastUpdated } from "@/lib/planActivity";
@@ -19,6 +18,7 @@ import {
   type DocumentRoleKey,
 } from "@/lib/documentRoles";
 import MobileBrandHeader from "@/components/MobileBrandHeader";
+import PlanBackLink from "@/components/PlanBackLink";
 import DocumentsWorkspaceHeader from "@/components/DocumentsWorkspaceHeader";
 import DocumentWorkspaceCard, {
   type DocumentWorkspaceVariant,
@@ -173,21 +173,15 @@ export default async function PlanDocumentsPage({ params }: PlanDocumentsPagePro
     // My Karte だけ、ページの地を淡いグレーの canvas にして白いカードを浮かせる。
     // アプリ全体の背景（--background）や他画面には影響させない。
     <div className="min-h-dvh bg-[var(--mk-canvas)]">
-      <header className="flex items-center justify-between border-b border-black/[0.06] bg-[var(--mk-canvas)] px-4 py-3 sm:px-6">
-        {/* lg以上ではAppNavの左sidebarに同じロゴがあるため、ここでは隠す（戻る導線は残す） */}
-        <div className="lg:hidden">
-          <MobileBrandHeader />
-        </div>
-        <div className="hidden lg:block" />
-        <Link
-          href={`/plans/${planId}`}
-          className="text-xs text-worksheet-secondary underline decoration-worksheet-secondary/40 underline-offset-2 transition-colors hover:text-worksheet-primary hover:decoration-worksheet-primary/40"
-        >
-          ← Plan Homeに戻る
-        </Link>
+      {/* lg以上ではAppNavの左sidebarに同じロゴがあるため、ロゴだけのこのbarはmobileのみ。
+          戻る導線はヘッダー右端ではなく、他画面と同じ「本文の左上」に置く。 */}
+      <header className="border-b border-black/[0.06] bg-[var(--mk-canvas)] px-4 py-3 sm:px-6 lg:hidden">
+        <MobileBrandHeader />
       </header>
 
       <div className="mx-auto max-w-6xl px-4 pt-8 pb-12 sm:px-6 sm:pt-10 sm:pb-14 lg:pt-10 lg:pb-16">
+        <PlanBackLink href={`/plans/${planId}`} />
+
         <DocumentsWorkspaceHeader
           planTitle={plan.title}
           lastUpdatedText={rows.length > 0 ? formatLastUpdated(rows[0].updated_at) : null}

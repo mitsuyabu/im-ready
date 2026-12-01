@@ -8,13 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import Message, { AiSparkIcon } from "./Message";
 import KarteDebugPanel from "./KarteDebugPanel";
 import { ProposalMessage } from "./proposal/ProposalMessage";
 import KarteSummary from "./KarteSummary";
 import BrandLogo from "./BrandLogo";
+import { PlanBackIconLink } from "@/components/PlanBackLink";
 import ChatStartScreen from "./ChatStartScreen";
 import PlanChatMessage from "./PlanChatMessage";
 import PlanChatInsightNote, {
@@ -168,23 +168,6 @@ function PendingDotsIcon({ className }: { className?: string }) {
       <circle cx="6" cy="12" r="1.6" />
       <circle cx="12" cy="12" r="1.6" />
       <circle cx="18" cy="12" r="1.6" />
-    </svg>
-  );
-}
-
-function ChevronLeftIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M15 18l-6-6 6-6" />
     </svg>
   );
 }
@@ -900,13 +883,9 @@ export default function Chat({
             <BrandLogo href="/mypage" className="h-7 w-auto shrink-0 lg:hidden" />
             <span aria-hidden className="hidden h-6 w-px shrink-0 bg-[var(--mk-border)] sm:block lg:hidden" />
 
-            <Link
-              href={`/plans/${planId}`}
-              aria-label="Plan Homeに戻る"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--mk-sub)] transition-colors hover:bg-[var(--mk-block)] hover:text-[var(--mk-ink)]"
-            >
-              <ChevronLeftIcon className="h-5 w-5" />
-            </Link>
+            {/* 他画面と同じ矢印・色・ホバー・44px のタップ領域。ヘッダーを厚くしないため
+                文字は出さず、aria-label で「Plan Homeに戻る」を持つ（§6）。 */}
+            <PlanBackIconLink href={`/plans/${planId}`} />
 
             {/* 都市サムネイル（フラットな写真カード。傾き・テープ演出なし）。都市画像があれば再利用し、
                 無ければ中立のグラデ（架空の都市画像は出さない）。 */}

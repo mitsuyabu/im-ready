@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loadPlanKarte } from "@/lib/planChat";
@@ -8,6 +7,7 @@ import { CATEGORIES } from "@/lib/worksheetQuestions";
 import { WORKSHEET_SECTION_META } from "@/lib/worksheetSectionMeta";
 import WorksheetSectionDetail from "@/components/WorksheetSectionDetail";
 import MobileBrandHeader from "@/components/MobileBrandHeader";
+import PlanBackLink from "@/components/PlanBackLink";
 
 interface PlanWorksheetSectionPageProps {
   params: Promise<{ planId: string; sectionId: string }>;
@@ -69,14 +69,9 @@ export default async function PlanWorksheetSectionPage({ params }: PlanWorksheet
       </header>
 
       <div className="mx-auto max-w-6xl px-4 pt-8 pb-20 sm:px-6 sm:py-14 lg:px-8">
-        <Link
-          href={`/plans/${planId}/worksheet`}
-          className="mk-sub-text inline-flex items-center gap-1 transition-colors hover:text-[var(--mk-ink)]"
-        >
-          <span aria-hidden>←</span> テーマから整理するに戻る
-        </Link>
+        <PlanBackLink href={`/plans/${planId}/worksheet`} label="テーマから整理するに戻る" />
 
-        <div className="mt-6">
+        <div>
           <WorksheetSectionDetail
             planId={planId}
             sectionId={sectionId}

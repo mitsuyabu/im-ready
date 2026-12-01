@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import PlanBackLink from "@/components/PlanBackLink";
 import { formatLastUpdated } from "@/lib/planActivity";
 
 /**
@@ -45,14 +45,9 @@ export default function DocumentDetailHeader({
 
   return (
     <div className="border-b border-worksheet-border pb-6">
-      <Link
-        href={`/plans/${planId}/documents`}
-        className="text-xs text-worksheet-secondary underline decoration-worksheet-secondary/40 underline-offset-2 transition-colors hover:text-worksheet-primary hover:decoration-worksheet-primary/40"
-      >
-        ← My Karte へ戻る
-      </Link>
+      <PlanBackLink href={`/plans/${planId}/documents`} label="My Karte へ戻る" />
 
-      <div className="mt-5 flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs tracking-wide text-worksheet-secondary">{role}</p>
           <h1 className="mt-1 text-2xl font-bold text-worksheet-primary sm:text-3xl">{title}</h1>

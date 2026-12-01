@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import WorksheetSectionList from "@/components/WorksheetSectionList";
 import { loadPlanWorksheet } from "@/lib/planWorksheet";
 import PlanContextLabel from "@/components/PlanContextLabel";
 import MobileBrandHeader from "@/components/MobileBrandHeader";
+import PlanBackLink from "@/components/PlanBackLink";
 
 export const metadata: Metadata = {
   title: "テーマから整理する | I'm ready!",
@@ -54,14 +54,9 @@ export default async function PlanWorksheetPage({ params }: PlanWorksheetPagePro
       </header>
 
       <div className="mx-auto max-w-6xl px-4 pt-8 pb-20 sm:px-6 sm:py-14 lg:px-10">
-        <Link
-          href={`/plans/${planId}`}
-          className="inline-flex items-center gap-1 text-sm text-[#8a8578] transition-colors hover:text-[#3f3d38]"
-        >
-          <span aria-hidden>←</span> Plan Homeに戻る
-        </Link>
+        <PlanBackLink href={`/plans/${planId}`} />
 
-        <div className="mt-4">
+        <div>
           <PlanContextLabel planTitle={plan.title} />
           <h1 className="text-[28px] font-bold leading-[1.18] tracking-tight text-[#26251f] sm:text-[38px] lg:text-[44px]">
             テーマから整理する

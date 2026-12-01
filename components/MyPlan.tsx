@@ -19,6 +19,7 @@ import EditableTimeline from "@/components/EditableTimeline";
 import EditablePlanDuration from "@/components/EditablePlanDuration";
 import SavedSchoolMainCard from "@/components/SavedSchoolCard";
 import PlanContextLabel from "@/components/PlanContextLabel";
+import PlanBackLink from "@/components/PlanBackLink";
 import MyPlanOutline from "@/components/MyPlanOutline";
 import { getMyPlanHeroImage } from "@/lib/planCover";
 
@@ -1146,13 +1147,9 @@ export default function MyPlan({
   if (!view.hasAnyContent && !view.blueprintAvailable) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-24">
-        <Link
-          href={`/plans/${planId}`}
-          className="inline-flex items-center gap-1 text-sm text-[var(--mk-sub)] transition-colors hover:text-[var(--mk-ink)]"
-        >
-          <span aria-hidden>←</span> Plan Homeに戻る
-        </Link>
-        <h1 className="mk-page-title mt-8">My Plan</h1>
+        {/* 空状態も通常時と同じ「左上」。中央寄せの中でも左端に揃える。 */}
+        <PlanBackLink href={`/plans/${planId}`} className="justify-start text-left" />
+        <h1 className="mk-page-title mt-3">My Plan</h1>
         <p className="mk-text-lead mt-6">まだMy Planは空です。</p>
         <p className="mk-text mt-3 text-[var(--mk-sub)]">
           ChatやWorksheetで考えを整理すると、
@@ -1183,14 +1180,9 @@ export default function MyPlan({
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-8 pb-24 sm:px-6 sm:py-14 lg:px-8">
-      <Link
-        href={`/plans/${planId}`}
-        className="inline-flex items-center gap-1 text-sm text-[var(--mk-sub)] transition-colors hover:text-[var(--mk-ink)]"
-      >
-        <span aria-hidden>←</span> Plan Homeに戻る
-      </Link>
+      <PlanBackLink href={`/plans/${planId}`} />
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div>
           {/* いま見ている Plan 名。desktop は sidebar が同じ役割を持つため PlanContextLabel 側で lg:hidden。 */}
           <PlanContextLabel planTitle={planTitle} />
