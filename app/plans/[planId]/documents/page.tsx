@@ -26,7 +26,6 @@ import DocumentWorkspaceCard, {
 import MyKarteNoteSection from "@/components/MyKarteNoteSection";
 import MyKarteConditionsSection from "@/components/MyKarteConditionsSection";
 import MyKarteSchoolsSection, { type MyKarteSchoolRow } from "@/components/MyKarteSchoolsSection";
-import ComparisonBoard from "@/components/ComparisonBoard";
 import MyKarteSummaryTiles from "@/components/MyKarteSummaryTiles";
 
 export const metadata: Metadata = {
@@ -76,8 +75,10 @@ const SHARE_CARD_PRESENTATION: {
  * My Karte（route は /plans/[planId]/documents）トップ。
  *
  * 位置づけ:
- *   My Karte = AI相談や Worksheet で考えてきたことを **ひとつの場所で確認・整理・比較する**
- *   パーソナルダッシュボード（自分の考え・希望・条件・判断軸を把握する場所）。
+ *   My Karte = AI相談や Worksheet で考えてきたことを **ひとつの場所で確認・整理する**
+ *   パーソナルダッシュボード（自分の考え・希望・条件・判断軸を把握する「資料室」）。
+ *   留学プラン全体を並べて比べる Comparison Board は、意思決定の道具なので Plan Home にある
+ *   （この画面に残す School Comparison は「候補校」の比較資料で、別の機能）。
  *   My Plan = 決めた内容を具体的な行動やスケジュールにする場所。
  *   この役割の違いを保つため、このページは plan_blueprint（My Plan の確定値）を読まない。
  *
@@ -85,7 +86,6 @@ const SHARE_CARD_PRESENTATION: {
  *   ヘッダー（タイトル・説明・Current Plan）
  *     → My Note（考えてきたこと）
  *     → Study Plan（希望・条件のグリッド）
- *     → Comparison Board（候補案の比較。同一ページ内で開閉）
  *     → School Comparison（候補校の概要）
  *     → 伝える・相談する（親向け説明資料 / Consultation Sheet のカード）
  *   セクションは余白と見出しで区切り、全体を 1 枚の大きなカードで囲わない。
@@ -206,13 +206,6 @@ export default async function PlanDocumentsPage({ params }: PlanDocumentsPagePro
             <MyKarteNoteSection planId={planId} buckets={noteBuckets} />
 
             <MyKarteConditionsSection planId={planId} slots={conditionSlots} />
-
-            {/*
-              Comparison Board。別ページへ遷移せず、この位置で開閉する。
-              Karte の希望・条件は「今の条件からコピー」のときだけ使われ、
-              自動で候補案に確定されることはない。
-            */}
-            <ComparisonBoard planId={planId} conditionSlots={conditionSlots} />
 
             <MyKarteSchoolsSection planId={planId} schools={schoolRows} />
 

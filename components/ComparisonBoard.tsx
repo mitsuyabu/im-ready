@@ -26,7 +26,9 @@ import {
 import type { ConditionSlot } from "@/lib/karteConditionSlots";
 
 /**
- * Comparison Board（比較ボード）。My Karte トップの中で**その場で開閉**するセクション。
+ * Comparison Board（比較ボード）。Plan Home の中で**その場で開閉**するセクション。
+ * （以前は My Karte トップに置いていたが、「複数の留学候補を並べて意思決定する道具」なので
+ *   Plan Home へ移した。コンポーネント・保存キー・データ構造・開閉の挙動は変えていない。）
  *
  * 役割分担:
  *   - データモデル・コピー・sanitize → lib/comparisonBoard.ts（pure）
@@ -50,7 +52,7 @@ import type { ConditionSlot } from "@/lib/karteConditionSlots";
  *   - 順位・点数・適合率・おすすめ度のような評価は一切出さない（モデルにも持たせていない）。
  *   - 架空の国・都市・金額・学校名を実データとして出さない（例示は placeholder だけ）。
  *
- * 文字は My Karte の共通クラスに揃える（見出し = .mk-section-title、案の名前 = .mk-card-title、
+ * 文字はアプリ共通のクラスに揃える（見出し = .mk-section-title、案の名前 = .mk-card-title、
  * 比較項目名 = .mk-item-label-sm、注意書き = .mk-sub-text）。表のセルの値だけは列幅が決まって
  * いるため専用サイズ（15px）を持たせているが、色は共通の本文色（--mk-body）を使う。
  * **開閉・追加・名称変更・編集・削除・保存の挙動は一切変更していない**（見た目だけ）。
@@ -271,13 +273,19 @@ export default function ComparisonBoard({ planId, conditionSlots }: ComparisonBo
                 </div>
               </div>
 
-              {/* 比較表。横スクロールはこの領域だけに閉じる。 */}
+              {/* 比較表。横スクロールはこの領域だけに閉じる。
+                  スクロール領域に position: relative を置いているのは見た目のためではない。
+                  表の中の読み上げ用ラベル（.sr-only）は position: absolute なので、
+                  位置指定された祖先が無いと**ページ全体**を基準に置かれてしまい、
+                  表を横スクロールさせたぶんだけページ全体に横 overflow が出る
+                  （スマートフォン幅で編集モードに入ると再現した）。ここを包含ブロックにすると
+                  ラベルはこの領域の中に収まり、overflow-x で一緒にクリップされる。見た目は変わらない。 */}
               <div
                 className={`mt-4 overflow-hidden rounded-[var(--mk-radius-sm)] border bg-[var(--mk-card)] transition-colors duration-150 ${
                   editing ? "border-[#bfe24a]" : "border-[var(--mk-border)]"
                 }`}
               >
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                 <table className="w-full min-w-[520px] border-collapse text-left">
                   <caption className="sr-only">
                     比較する留学プランの候補案を、項目ごとに並べた表

@@ -298,6 +298,78 @@ console.log("Test 9: 現在地（ステージ表示）は状態を色だけで�
   assert(ribbonCode.includes("mk-card"), "白いカードの共通クラスを使っている");
 }
 
+console.log("Comparison Board: 主要機能カードの下に独立モジュールとして置く");
+{
+  const idxBack = code.indexOf("<PlanBackLink");
+  const idxHero = code.indexOf("<PlanTravelHero");
+  const idxGrid = code.indexOf("lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]");
+  const idxLastCard = code.lastIndexOf("lg:col-start-1 lg:row-start-3");
+  const idxBoard = code.indexOf("<ComparisonBoard");
+  const idxFooter = code.indexOf("<DeletePlanButton");
+
+  assert(idxBoard > 0, "Plan Home に Comparison Board がある");
+  assert((code.match(/<ComparisonBoard/g) ?? []).length === 1, "1 つだけ（重複して置かない）");
+  // 1. 戻る → 2. ヒーロー → 3. 主要機能 4 枚 → 4. Comparison Board → 5. 下部コンテンツ
+  assert(idxBack >= 0 && idxHero > idxBack, "「マイページに戻る」→ ヒーローの順は従来どおり");
+  assert(idxGrid > idxHero, "ヒーローの次が主要機能カードのグリッド");
+  assert(idxLastCard > idxGrid && idxBoard > idxLastCard, "Comparison Board は主要機能 4 枚の後ろ");
+  assert(idxFooter > idxBoard, "Comparison Board は下部コンテンツ（最終更新・Plan 削除）の前");
+
+  // グリッドの外に置く＝既存の 2 カラム構成を壊さない
+  const gridStart = code.indexOf("lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]");
+  const gridBlock = code.slice(gridStart, idxBoard);
+  assert(
+    (gridBlock.match(/lg:col-start-1/g) ?? []).length === 3 &&
+      gridBlock.includes("lg:col-start-2 lg:row-start-1 lg:row-span-3"),
+    "既存の 2 カラム配置（左 3 枚 / 右 About This Plan）は変えていない",
+  );
+  assert(
+    /<div className="mt-6">\s*<ComparisonBoard/.test(code),
+    "本文幅いっぱいの独立したブロックとして置いている（グリッドの列に入れていない）",
+  );
+  assert(
+    code.includes("conditionSlots={conditionSlots}") &&
+      code.includes("buildKarteConditionSlots(karte, worksheetState)"),
+    "コピー元の条件スロットは既存の pure な変換層から作る（新しいクエリ・API を足さない）",
+  );
+  assert(
+    !code.includes("loadPlanBlueprint") && !code.includes("plan_blueprint"),
+    "Comparison Board のために新しいデータ読み込みを足していない",
+  );
+  assert(
+    !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(src),
+    "特定の Plan ID をハードコードしていない",
+  );
+
+  // 既存ヒーロー・主要機能カードのデザインは変えていない
+  assert(code.includes("<PlanTravelHero"), "ヒーローは従来のコンポーネントのまま");
+  assert(code.includes("<PlanJourneyRibbon currentIndex={journeyIndex} />"), "Journey Ribbon も不変");
+  for (const route of ["/chat", "/worksheet", "/documents", "/my-plan"]) {
+    assert(code.includes(route), `主要機能カードの遷移先 ${route} は不変`);
+  }
+}
+
+console.log("PLAN OUTLINE: Plan Home には無く、My Plan 側の既存動作に触れていない");
+{
+  // PLAN OUTLINE は My Plan（/plans/[planId]/my-plan）の中にある。Plan Home には存在しない。
+  assert(!src.includes("MyPlanOutline"), "Plan Home は PLAN OUTLINE を持たない（従来どおり）");
+  const myPlan = readFileSync("components/MyPlan.tsx", "utf8");
+  const outline = readFileSync("components/MyPlanOutline.tsx", "utf8");
+  assert(myPlan.includes("<MyPlanOutline"), "PLAN OUTLINE は My Plan にあるまま");
+  assert(!myPlan.includes("ComparisonBoard"), "My Plan に比較ボードを持ち込んでいない");
+  assert(!outline.includes("ComparisonBoard"), "PLAN OUTLINE は比較ボードを知らない（影響を受けない）");
+  // 既存のスクロール連動・ハイライトの仕組みをそのまま残している
+  for (const [needle, label] of [
+    ["ACTIVE_OFFSET", "スクロール位置に応じたアクティブ判定"],
+    ["CLICK_LOCK_MS", "クリック直後の選択固定"],
+    ["myplan-", "各項目へのアンカー移動"],
+    ["requestAnimationFrame", "scroll / resize での再計算"],
+  ] as const) {
+    assert(outline.includes(needle), `PLAN OUTLINE の既存動作（${label}）が残っている`);
+  }
+  assert(outline.includes("--neon-lime"), "PLAN OUTLINE の蛍光ライムのアクセントも不変");
+}
+
 console.log("");
 console.log(`passed: ${pass} / failed: ${fail}`);
 if (fail > 0) process.exit(1);

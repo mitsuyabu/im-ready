@@ -6,10 +6,12 @@ import { loadLastChatMessageAt, loadPlanKarte } from "@/lib/planChat";
 import { loadPlanWorksheet } from "@/lib/planWorksheet";
 import { formatLastUpdated, loadPlanLastActivityMap } from "@/lib/planActivity";
 import { summarizeKarteForCard } from "@/lib/planCardSummary";
+import { buildKarteConditionSlots } from "@/lib/karteConditionSlots";
 import { getCityGuideDescription } from "@/lib/cityGuide";
 import PlanTravelHero from "@/components/PlanTravelHero";
 import PlanJourneyRibbon from "@/components/PlanJourneyRibbon";
 import PlanWorksheetProgress from "@/components/PlanWorksheetProgress";
+import ComparisonBoard from "@/components/ComparisonBoard";
 import MobileBrandHeader from "@/components/MobileBrandHeader";
 import PlanBackLink from "@/components/PlanBackLink";
 import DeletePlanButton from "@/components/DeletePlanButton";
@@ -254,6 +256,10 @@ export default async function PlanPage({ params }: PlanPageProps) {
   ]);
 
   const summary = summarizeKarteForCard(karte);
+  // Comparison Board の「今の希望・条件からコピー」で使う材料。My Karte と同じ pure な変換層を
+  // 通すだけで、新しいクエリ・API・AI 呼び出しは足していない（押したときだけ使われる）。
+  const worksheetState = worksheet.available ? (worksheet.row?.state ?? null) : null;
+  const conditionSlots = buildKarteConditionSlots(karte, worksheetState);
   const lastActivityIso = activityMap[planId];
   const lastUpdatedIso =
     lastActivityIso && lastActivityIso > typedPlan.updated_at ? lastActivityIso : typedPlan.updated_at;
@@ -429,6 +435,17 @@ export default async function PlanPage({ params }: PlanPageProps) {
                 資料を見る →
               </Link>
             </section>
+        </div>
+
+        {/*
+          Comparison Board（留学プランの比較）。My Karte から移動してきた既存モジュールを
+          そのまま置いている（コンポーネント・保存キー・データ構造・開閉の挙動は不変）。
+          主要機能 4 枚の下・フッターの上に、本文幅いっぱいの独立したモジュールとして置く。
+          初期状態は閉じたまま（既存仕様）。閉じている間は見出し 1 ブロックぶんの高さしか
+          持たない（PC 124px / mobile 162px）ので、Plan Home を開いた直後に画面を占有しない。
+        */}
+        <div className="mt-6">
+          <ComparisonBoard planId={typedPlan.id} conditionSlots={conditionSlots} />
         </div>
 
         {/* フッター：実データの最終更新 ＋ 手書き風の一言 ＋ boarding pass 風チケット */}

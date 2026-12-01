@@ -91,7 +91,9 @@ function withStorage<T>(api: Storage, fn: () => T): T {
 
 const boardSource = readFileSync("lib/comparisonBoard.ts", "utf8");
 const componentSource = readFileSync("components/ComparisonBoard.tsx", "utf8");
-const pageSource = readFileSync("app/plans/[planId]/documents/page.tsx", "utf8");
+/** Comparison Board の置き場所は Plan Home。My Karte には残っていないことも見る。 */
+const planHomeSource = readFileSync("app/plans/[planId]/page.tsx", "utf8");
+const myKarteSource = readFileSync("app/plans/[planId]/documents/page.tsx", "utf8");
 
 /**
  * 「していないこと」の検査は、説明コメントを除いた**実際に動くコード**だけを見る
@@ -106,7 +108,8 @@ function stripComments(src: string): string {
 }
 const boardCode = stripComments(boardSource);
 const componentCode = stripComments(componentSource);
-const pageCode = stripComments(pageSource);
+const planHomeCode = stripComments(planHomeSource);
+const myKarteCode = stripComments(myKarteSource);
 
 console.log("Test 1: 比較項目は固定の定義 1 か所から導出される");
 {
@@ -521,6 +524,17 @@ console.log("Test 15: 表は横スクロールを表の領域だけに閉じる 
     !/overflow-x-scroll|w-screen|100vw/.test(componentCode),
     "ページ全体に横 overflow を起こす指定を使わない",
   );
+  // 読み上げ用ラベル（.sr-only）は position: absolute。位置指定された祖先が無いと
+  // **ページ全体**を基準に置かれ、表を横スクロールさせたぶんだけページに横 overflow が出る
+  // （スマートフォン幅で編集モードに入ると再現した）。スクロール領域を包含ブロックにして防ぐ。
+  assert(
+    componentSource.includes('<div className="relative overflow-x-auto">'),
+    "横スクロール領域が包含ブロック（relative）になっている（sr-only がページ全体へ逃げない）",
+  );
+  assert(
+    componentSource.includes("sr-only"),
+    "読み上げ用ラベル自体は残っている（relative は見た目ではなく封じ込めのため）",
+  );
   assert(
     componentSource.includes('scope="col"') && componentSource.includes('scope="row"'),
     "表のヘッダーに scope を付けている（読み上げ対応）",
@@ -550,22 +564,121 @@ console.log("Test 16: 架空のユーザーデータを実データとして表�
   );
 }
 
-console.log("Test 17: ページへの組み込み（Study Plan と School Comparison の間）");
+console.log("Test 17: Plan Home への組み込み（主要機能カードの下・フッターの上）");
 {
-  assert(pageSource.includes("<ComparisonBoard"), "My Karte トップに組み込まれている");
-  const idxConditions = pageSource.indexOf("<MyKarteConditionsSection");
-  const idxBoard = pageSource.indexOf("<ComparisonBoard");
-  const idxSchools = pageSource.indexOf("<MyKarteSchoolsSection");
-  assert(idxConditions > 0 && idxBoard > idxConditions, "Study Plan の後ろにある");
-  assert(idxSchools > idxBoard, "School Comparison の前にある");
+  assert(planHomeCode.includes("<ComparisonBoard"), "Plan Home に組み込まれている");
   assert(
-    pageSource.includes("conditionSlots={conditionSlots}"),
+    (planHomeCode.match(/<ComparisonBoard/g) ?? []).length === 1,
+    "Plan Home に 1 つだけ（同じ画面に二重で置かない）",
+  );
+  const idxCards = planHomeCode.lastIndexOf("lg:col-start-1 lg:row-start-3");
+  const idxBoard = planHomeCode.indexOf("<ComparisonBoard");
+  const idxFooter = planHomeCode.indexOf("<DeletePlanButton");
+  assert(idxCards > 0 && idxBoard > idxCards, "4 つの主要機能カードの後ろにある");
+  assert(idxFooter > idxBoard, "フッター（最終更新・Plan 削除）の前にある");
+  const idxHero = planHomeCode.indexOf("<PlanTravelHero");
+  const idxBack = planHomeCode.indexOf("<PlanBackLink");
+  assert(idxBack >= 0 && idxHero > idxBack && idxBoard > idxHero, "戻る導線 → ヒーロー → ... → 比較ボードの順");
+  assert(
+    planHomeCode.includes("conditionSlots={conditionSlots}"),
     "Karte の希望・条件をコピー元として渡している",
   );
   assert(
-    !pageCode.includes("plan_blueprint") && !pageCode.includes("loadPlanBlueprint"),
+    planHomeCode.includes("buildKarteConditionSlots(karte, worksheetState)"),
+    "条件スロットは既存の pure な変換層から作る（新しいクエリ・API を足さない）",
+  );
+  assert(
+    planHomeCode.includes("planId={typedPlan.id}"),
+    "planId は動的に渡す（特定 Plan のハードコードをしない）",
+  );
+  assert(
+    !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(planHomeSource),
+    "Plan Home に Plan の UUID をハードコードしていない",
+  );
+  assert(
+    !planHomeCode.includes("plan_blueprint") && !planHomeCode.includes("loadPlanBlueprint"),
     "My Plan（確定した実行計画）は読まない（Karte の希望・条件と混同しない）",
   );
+}
+
+console.log("Test 17b: My Karte には重複表示されない（移動であって複製ではない）");
+{
+  assert(!myKarteCode.includes("<ComparisonBoard"), "My Karte に比較ボードは無い");
+  assert(
+    !myKarteSource.includes('from "@/components/ComparisonBoard"'),
+    "My Karte は比較ボードを import していない",
+  );
+  // 資料室としての既存機能は残す
+  for (const [needle, label] of [
+    ["<MyKarteSummaryTiles", "サマリータイル"],
+    ["<MyKarteNoteSection", "My Note"],
+    ["<MyKarteConditionsSection", "Study Plan（希望・条件）"],
+    ["<MyKarteSchoolsSection", "School Comparison（候補校）"],
+    ["parent_explanation", "Parent Explanation"],
+    ["consultationUpdatedAt", "Consultation Sheet"],
+  ] as const) {
+    assert(myKarteCode.includes(needle), `My Karte に ${label} が残っている`);
+  }
+  // 取り除いた跡に専用の余白を足していない（セクション間の余白は space-y 1 か所のまま）
+  assert(
+    myKarteCode.includes('className="mt-10 space-y-12 sm:mt-12 sm:space-y-16"'),
+    "セクション間の余白は従来どおり space-y でまとめて決めている（空白が残らない）",
+  );
+  assert(
+    (myKarteCode.match(/space-y-12/g) ?? []).length === 1,
+    "余白の指定を増やしていない",
+  );
+  // サマリータイルの「比較中の案」は同じストアを見るので、移動後も件数がずれない
+  const tiles = readFileSync("components/MyKarteSummaryTiles.tsx", "utf8");
+  assert(
+    tiles.includes("getComparisonBoardCountSnapshot") &&
+      tiles.includes("subscribeComparisonBoard"),
+    "サマリータイルは比較ボードと同じストアを購読している（移動後も件数が一致する）",
+  );
+}
+
+console.log("Test 17c: 保存は Plan 単位のまま（移動でデータが消えない）");
+{
+  const storage = readFileSync("lib/comparisonBoardStorage.ts", "utf8");
+  assert(
+    storage.includes('const STORAGE_KEY = "ryugaku-comparison-board"'),
+    "保存キーの接頭辞は従来と同じ",
+  );
+  assert(
+    storage.includes("const STORAGE_VERSION = 1"),
+    "保存フォーマットの version は従来と同じ（読めなくならない）",
+  );
+  assert(
+    comparisonBoardStorageKey("abc") === "ryugaku-comparison-board:plan:abc",
+    "キーの組み立て方（Plan ごとの名前空間）も従来と同じ",
+  );
+  // 置き場所を変えただけで、保存・読み込みの経路は画面に依存しない
+  assert(
+    !componentCode.includes("documents") && !componentCode.includes("pathname"),
+    "比較ボードは「どの画面に置かれているか」を見ていない（置き場所に依存しない）",
+  );
+  // 移動前に My Karte で保存したデータが、そのまま読み出せる（旧実装と同じ生の JSON を置く）
+  const legacy = fakeStorage({
+    [`ryugaku-comparison-board:plan:${PLAN_ID}`]: JSON.stringify({
+      version: 1,
+      options: [
+        { id: "o1", name: "シドニー案", values: { city: "シドニー", budget: "150万円" } },
+        { id: "o2", name: "メルボルン案", values: { city: "メルボルン" } },
+      ],
+    }),
+  });
+  const restored = withStorage(legacy.api, () => loadComparisonBoard(PLAN_ID));
+  assert(restored.options.length === 2, "My Karte 時代に保存した比較データをそのまま読める");
+  assert(restored.options[0]?.name === "シドニー案", "案の名前が保持される");
+  assert(restored.options[0]?.values.city === "シドニー", "比較項目の値が保持される");
+  assert(restored.options[1]?.name === "メルボルン案", "2 件目も保持される");
+  const otherPlan = withStorage(legacy.api, () => loadComparisonBoard(OTHER_PLAN_ID));
+  assert(otherPlan.options.length === 0, "別 Plan のデータは混ざらない");
+  // 「リロード相当」= ストアを捨てて読み直しても同じ内容が戻る
+  resetComparisonBoardStoreForTest();
+  const afterReload = withStorage(legacy.api, () => getComparisonBoardSnapshot(PLAN_ID));
+  assert(afterReload.options.length === 2, "リロード相当（ストア破棄 → 読み直し）でも比較データが残る");
+  resetComparisonBoardStoreForTest();
 }
 
 console.log("Test 18: Plan とは別概念であることを壊していない");
@@ -695,7 +808,7 @@ console.log("Test 20: 比較ボードの見た目（1 つのモジュールと�
   );
   // 横スクロールは表のカードの中だけ
   assert(
-    componentSource.includes('<div className="overflow-x-auto">'),
+    componentSource.includes('<div className="relative overflow-x-auto">'),
     "横スクロールする領域は表のカードの内側に閉じている",
   );
   assert(

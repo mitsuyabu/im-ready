@@ -120,7 +120,6 @@ console.log("Test 3: セクションの順序が仕様どおり");
     ["DocumentsWorkspaceHeader", "ヘッダー（タイトル・説明・Current Plan）"],
     ["MyKarteNoteSection", "My Note"],
     ["MyKarteConditionsSection", "Study Plan"],
-    ["ComparisonBoard", "Comparison Board"],
     ["MyKarteSchoolsSection", "School Comparison"],
     ["伝える・相談する", "伝える・相談する"],
   ] as const;
@@ -131,6 +130,28 @@ console.log("Test 3: セクションの順序が仕様どおり");
     assert(idx > prev, `${label} が正しい位置にある（実際の位置: ${idx}）`);
     prev = idx;
   }
+  // Comparison Board は Plan Home（留学計画の司令塔）へ移した。My Karte は資料室として
+  // 「自分の情報と、生成した資料」だけを持つ。両方に置かない（重複表示しない）。
+  assert(!pageCode.includes("<ComparisonBoard"), "Comparison Board は My Karte に無い（Plan Home へ移動）");
+  assert(
+    !page.includes('from "@/components/ComparisonBoard"'),
+    "My Karte は Comparison Board を import していない",
+  );
+  assert(
+    readFileSync("app/plans/[planId]/page.tsx", "utf8").includes("<ComparisonBoard"),
+    "Comparison Board は Plan Home にある",
+  );
+  // 取り除いた跡に余白が残っていない（セクション間の余白は space-y 1 か所のまま）
+  assert(
+    (pageCode.match(/space-y-12/g) ?? []).length === 1,
+    "セクション間の余白は従来どおり 1 か所でまとめて決めている",
+  );
+  // School Comparison（候補校の比較資料）は別機能なので My Karte に残す
+  assert(pageCode.includes("<MyKarteSchoolsSection"), "School Comparison は My Karte に残っている");
+  assert(
+    pageCode.includes("buildSchoolComparisonView("),
+    "School Comparison の組み立ても従来どおり",
+  );
 }
 
 console.log("Test 4: 既存の詳細画面・資料機能への導線が消えていない");
