@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 /**
- * My Karte トップの Document カード（presentation のみ）。
+ * Documents の資料カード（presentation のみ）。
  *
  * 4 種（My Note / Study Plan / School Comparison / 親向け）を **1 つの共通カードシステム**で出す。
  * 紙もの・文具モチーフ（ノート罫線・パンチ穴・クリップ・落書き・"School A/B" の紙片・テープ・
@@ -160,7 +160,8 @@ export default function DocumentWorkspaceCard({
       <div className="relative flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="mk-eyebrow">{role}</p>
-          <h3 className="mk-card-title mt-1.5 break-words">{title}</h3>
+          {/* 資料名がカードの中でいちばん強い要素。説明文より明確に大きくする。 */}
+          <h3 className="mk-doc-title mt-1.5 break-words">{title}</h3>
         </div>
         {/* accent はアイコンにだけ乗せる（淡い背景 tone と合わせて 1 色） */}
         <CardIcon
@@ -171,16 +172,14 @@ export default function DocumentWorkspaceCard({
       </div>
 
       <div className="relative mt-3 min-w-0">
+        {/* 説明文はタイトルより弱く。1 行目も .mk-text（15px/400）までに留める。 */}
         {lines.map((line, i) => (
-          <p
-            key={i}
-            className={i === 0 ? "mk-text" : "mk-sub-text mt-1.5"}
-          >
+          <p key={i} className={i === 0 ? "mk-text" : "mk-sub-text mt-1.5"}>
             {line}
           </p>
         ))}
         {shareBadge && (
-          <p className="mk-sub-text mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#e0dbd0] bg-white/70 px-2.5 py-0.5">
+          <p className="mk-meta mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#e0dbd0] bg-white/70 px-2.5 py-0.5">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--neon-lime)]" />
             家族と共有できます
           </p>
@@ -192,9 +191,7 @@ export default function DocumentWorkspaceCard({
         <span className="inline-flex items-center gap-1 rounded-full border border-[#d8d2c6] bg-white px-3.5 py-1.5 text-[14px] font-medium text-[var(--mk-ink)] transition-colors duration-150 group-hover:border-[#b7d94a] group-hover:bg-[var(--neon-lime)] group-hover:text-[var(--neon-ink)]">
           {cta}
         </span>
-        {updatedText && (
-          <span className="mk-sub-text">最終更新: {updatedText}</span>
-        )}
+        {updatedText && <span className="mk-meta">最終更新: {updatedText}</span>}
       </div>
     </Link>
   );

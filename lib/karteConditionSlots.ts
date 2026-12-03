@@ -25,9 +25,15 @@
  *
  * My Plan（plan_blueprint = ユーザーが採用した実行計画）は**一切読まない**。
  * ここに出るのは「Karte 上の希望・条件」であり、確定した実行計画ではない。
+ *
+ * 出所（source）について:
+ *   各スロットには、その値がどの経路（AI相談 / Worksheet）から入ったかを添える。
+ *   これは Karte の Field.source に**既に入っている情報**をそのまま渡すだけで、
+ *   推測はしない。source を持たない古い Karte は chat 起源として扱う（lib/karte.ts と同じ）。
+ *   conflict 中・値が無いスロットは、出所を 1 つに決められないので null にする。
  */
 
-import type { BlockName, Field, Karte } from "@/lib/karte";
+import type { BlockName, Field, FieldSource, Karte } from "@/lib/karte";
 import { getKarteSummaryItems } from "@/lib/karte";
 import type { WorksheetPersistedData } from "@/lib/worksheetStorage";
 import {
@@ -72,6 +78,13 @@ export type ConditionSlotId =
   | "work"
   | "accommodation";
 
+/**
+ * その値がどこから来たか。**既存データ（Karte の Field.source）にある情報だけ**を返し、
+ * 推測はしない。source を持たない古い Karte は chat 起源とみなす（lib/karte.ts の後方互換ルール
+ * と同じ扱い）。値が無いスロット・conflict 中のスロットは null（出所を 1 つに決められないため）。
+ */
+export type ConditionSlotSource = FieldSource | null;
+
 export type ConditionSlot = {
   id: ConditionSlotId;
   /** 画面に出すラベル。Karte の FIELD_LABELS とは独立に、このダッシュボード用の短い言い方にする。 */
@@ -79,6 +92,8 @@ export type ConditionSlot = {
   /** 値。複数候補はそのまま複数件入れる（1 つに絞らない）。state が unknown のときだけ空。 */
   values: string[];
   state: ConditionSlotState;
+  /** 値の出所。複数 field から来ていて食い違う場合・値が無い場合は null。 */
+  source: ConditionSlotSource;
 };
 
 /**
@@ -246,39 +261,53 @@ export function buildKarteConditionSlots(
           formatConflictValue(conflict.existingValue),
           formatConflictValue(conflict.incomingValue),
         ]);
-        if (values.length > 0) return { id, label, values, state: "conflict" as const };
+        // conflict は「AI相談と Worksheet で食い違っている」状態なので出所を 1 つに決めない。
+        if (values.length > 0) {
+          return { id, label, values, state: "conflict" as const, source: null };
+        }
       }
     }
 
     // 2) Karte の stated 値。
     const statedValues: string[] = [];
+    const statedSources = new Set<FieldSource>();
     let statedUndecided = false;
     for (const [block, key] of SLOT_KARTE_FIELDS[id]) {
       const item = statedByKey.get(`${block}.${key}`);
       if (!item) continue;
-      const raw = (karte[block] as Record<string, Field<unknown>>)[key]?.value;
-      const value = formatSlotValue(block, key, raw, item.value);
+      const field = (karte[block] as Record<string, Field<unknown>>)[key];
+      const value = formatSlotValue(block, key, field?.value, item.value);
       if (isUndecidedValue(value)) {
         statedUndecided = true;
         continue;
       }
       statedValues.push(value);
+      // source 未設定の既存データは chat 起源とみなす（lib/karte.ts の後方互換ルール）。
+      statedSources.add(field?.source ?? "chat");
     }
     const karteValues = dedupe(statedValues);
-    if (karteValues.length > 0) return { id, label, values: karteValues, state: "stated" as const };
+    if (karteValues.length > 0) {
+      // 複数 field が別々の経路から来ている場合は 1 つに決められないので null にする。
+      const source = statedSources.size === 1 ? [...statedSources][0] : null;
+      return { id, label, values: karteValues, state: "stated" as const, source };
+    }
 
     // 3) Karte に値が無ければ Worksheet の同じ設問を見る（同期前・同期対象外のケース）。
     const wsRule = SLOT_WORKSHEET[id];
     if (worksheet && wsRule) {
       const { values, sawUndecided } = worksheetValues(worksheet, wsRule.questionId, wsRule.options);
-      if (values.length > 0) return { id, label, values, state: "stated" as const };
-      if (sawUndecided) return { id, label, values: [], state: "undecided" as const };
+      if (values.length > 0) {
+        return { id, label, values, state: "stated" as const, source: "worksheet" as const };
+      }
+      if (sawUndecided) {
+        return { id, label, values: [], state: "undecided" as const, source: "worksheet" as const };
+      }
     }
 
     // 4) Karte 側で「まだ決めていない」と明言されていた場合は、未回答と区別する。
-    if (statedUndecided) return { id, label, values: [], state: "undecided" as const };
+    if (statedUndecided) return { id, label, values: [], state: "undecided" as const, source: null };
 
-    return { id, label, values: [], state: "unknown" as const };
+    return { id, label, values: [], state: "unknown" as const, source: null };
   });
 }
 

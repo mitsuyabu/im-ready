@@ -15,7 +15,13 @@ import { countWorksheetKarteCandidates } from "@/lib/worksheetKarteCandidates";
  * 進捗率・progress barのような見せ方はせず、「8 / 19 問に回答済み」の実数表示のみ行う。
  *
  * karte が渡された場合は、AI相談からの「回答候補」件数（未回答 & stated & 非conflict）も
- * 同じ pure helper で数え、あれば1行だけ小さく添える（§14 / §15）。候補0なら何も出さない。
+ * 同じ pure helper で数え、あれば添える（§14 / §15）。候補0なら何も出さない。
+ *
+ * 見せ方（2 つを横並びにする）:
+ *   回答進捗は従来どおり落ち着いたチップ、AI相談からの候補はその右に置く**小さな補助情報**。
+ *   同じ強さで主張させないよう、チップは面つき・候補は面なしにしている。
+ *   横幅が足りないときは flex-wrap で自然に折り返す（文字は小さくしない）。
+ *   件数の数え方（countAnsweredWorksheetQuestions / countWorksheetKarteCandidates）は不変。
  */
 export default function PlanWorksheetProgress({
   planId,
@@ -50,15 +56,13 @@ export default function PlanWorksheetProgress({
   if (!progress) return null;
 
   return (
-    <>
-      <p className="mt-2 text-xs text-worksheet-secondary">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+      <span className="inline-flex rounded-full bg-[var(--mk-block)] px-2.5 py-1 text-[12px] font-medium text-[var(--mk-label)]">
         {progress.answered} / {progress.total} 問に回答済み
-      </p>
+      </span>
       {candidateCount > 0 && (
-        <span className="mt-1 block text-[11px] text-[#5a7186]">
-          AI相談から{candidateCount}件候補あり
-        </span>
+        <span className="mk-meta">AI相談から{candidateCount}件の候補</span>
       )}
-    </>
+    </div>
   );
 }

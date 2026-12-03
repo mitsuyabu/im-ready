@@ -416,7 +416,7 @@ export const CATEGORIES: Category[] = [
         id: "family-sharing",
         heading: "家族には留学について話していますか？",
         supplement:
-          "話せているかどうかを整理するだけの質問です。説明のための資料は、あとで My Karte で作れます。",
+          "話せているかどうかを整理するだけの質問です。説明のための資料は、あとで Documents で作れます。",
         options: FAMILY_SHARING_OPTIONS,
         freeText: {
           label: "家族の反応や状況があれば",

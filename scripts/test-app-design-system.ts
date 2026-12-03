@@ -40,6 +40,8 @@ function stripComments(code: string): string {
 
 const css = readFileSync("app/globals.css", "utf8");
 const planHome = readFileSync("app/plans/[planId]/page.tsx", "utf8");
+/** Plan Home の主要機能カードは共通コンポーネントへ切り出してある。 */
+const featureCards = readFileSync("components/PlanHomeFeatureCards.tsx", "utf8");
 const myPlan = readFileSync("components/MyPlan.tsx", "utf8");
 const wsDetail = readFileSync("components/WorksheetSectionDetail.tsx", "utf8");
 const wsList = readFileSync("components/WorksheetSectionList.tsx", "utf8");
@@ -109,8 +111,11 @@ console.log("Test 2: ボタンとアイコン背景の共通クラスがある")
 
 console.log("Test 3: Plan Home / Worksheet 詳細 / My Plan が共通クラスを使っている");
 {
+  // Plan Home の主要機能カードは components/PlanHomeFeatureCards.tsx に切り出したので、
+  // 共通クラスの使用はページとカードの両方をまとめて見る。
+  const planHomeAll = planHome + featureCards;
   for (const [label, src] of [
-    ["Plan Home", planHome],
+    ["Plan Home", planHomeAll],
     ["My Plan", myPlan],
     ["Worksheet 詳細", wsDetail],
   ] as [string, string][]) {
@@ -120,7 +125,7 @@ console.log("Test 3: Plan Home / Worksheet 詳細 / My Plan が共通クラス�
   }
   // 主要操作だけが蛍光ライム（1 画面に何個も置かない）
   assert(
-    (planHome.match(/btn-primary/g) ?? []).length === 1,
+    (planHomeAll.match(/btn-primary/g) ?? []).length === 1,
     "Plan Home の蛍光ライムのボタンは 1 つだけ",
   );
   assert(
@@ -143,7 +148,10 @@ console.log("Test 4: My Plan は白いカード + 機能別カラーのアイコ
   assert(myPlan.includes("function MonthScaleTimeline"), "月スケールのタイムラインはそのまま");
   assert(myPlan.includes("packActivityLanes(timedPhases)"), "lane packing のロジックはそのまま");
   assert(myPlan.includes("MY_PLAN_SECTIONS.map"), "セクションの並びはそのまま");
-  assert(myPlan.includes("renderSectionBody(s.id, view, planId)"), "各セクションの中身（編集 island）はそのまま");
+  assert(
+    myPlan.includes("renderSectionBody(s.id, view, planId, { conditionSlots, schoolCandidates })"),
+    "各セクションの中身（編集 island）はそのまま（read-only の材料を渡す引数だけ増えた）",
+  );
   assert(
     myPlan.includes('saved: { label: "保存済み"') &&
       myPlan.includes('"ai-suggested": { label: "AI提案"') &&

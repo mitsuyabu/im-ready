@@ -9,9 +9,8 @@ import { canGenerateMyNote } from "@/lib/myNotePrompt";
 import { parseMyNoteContent } from "@/lib/myNoteGenerator";
 import { type PlanDocumentType } from "@/lib/planDocuments";
 import { DOCUMENT_ROLE_DEFINITIONS } from "@/lib/documentRoles";
-import BrandLogo from "@/components/BrandLogo";
-import PlanContextLabel from "@/components/PlanContextLabel";
-import PlanBackLink from "@/components/PlanBackLink";
+import DocumentDetailShell from "@/components/DocumentDetailShell";
+import DocumentStateCard from "@/components/DocumentStateCard";
 import MyNoteGenerator from "@/components/MyNoteGenerator";
 
 export const metadata: Metadata = {
@@ -48,6 +47,9 @@ type PlanDocumentRow = {
  * - canGenerate は保存済み document があっても算出する（「作り直す」ボタンの一次防御に使うため。
  *   parent_explanation は未生成時のみ算出していた）。
  * - 共有UI（ParentExplanationShare / document_shares）は一切出さない。My Note は private。
+ *
+ * ページの地・最大幅・余白・戻る導線・タイトルまわりは components/DocumentDetailShell.tsx が
+ * 1 か所で持つ（資料ごとに決め直さない）。生成・保存・本文表示のロジックは変更していない。
  */
 export default async function MyNotePage({ params }: MyNotePageProps) {
   const { planId } = await params;
@@ -100,51 +102,24 @@ export default async function MyNotePage({ params }: MyNotePageProps) {
     parsedContent && row?.updated_at ? formatLastUpdated(row.updated_at) : null;
 
   return (
-    <div className="min-h-dvh bg-worksheet-surface">
-      {/* lg以上ではAppNavの左sidebarにロゴがあるため、この上部barはmobileのみ。戻る導線は本文側に持つ。 */}
-      <header className="flex items-center border-b border-[#e5dfd6] px-4 py-3 sm:px-6 lg:hidden">
-        <BrandLogo href="/mypage" className="h-[35px] w-auto sm:h-[43px]" />
-      </header>
-
-      <div className="mx-auto max-w-5xl px-4 pt-8 pb-20 sm:px-6 sm:py-14 lg:px-8">
-        {/* Header（他 Document とは別に、My Note 専用のノートらしい見出し。フォントは他画面と統一の sans） */}
-        <div className="border-b border-[#e5dfd6] pb-6">
-          <PlanBackLink href={`/plans/${planId}/documents`} label="My Karte へ戻る" />
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-            <div className="min-w-0">
-              <PlanContextLabel planTitle={plan.title} />
-              <p className="text-xs font-medium tracking-wide text-[#5f7050]">{roleDef.role}</p>
-              <h1 className="mt-1 text-[27px] font-bold tracking-tight text-[#172033] sm:text-[34px] lg:text-[44px]">
-                My Note
-              </h1>
-              <p className="mt-2 text-base text-[#625f59]">いまの自分の考え</p>
-            </div>
-            {lastUpdated && (
-              <p className="shrink-0 text-xs text-[#8a8578] sm:mt-3">最終更新 {lastUpdated}</p>
-            )}
-          </div>
-        </div>
-
-        {docError ? (
-          <div className="mt-8 rounded-2xl border border-[#e5dfd6] bg-white p-6 sm:p-8">
-            <p className="text-base font-medium text-[#172033]">My Note を読み込めませんでした。</p>
-            <p className="mt-3 text-sm leading-relaxed text-[#625f59]">
-              しばらくしてから再度お試しください。
-            </p>
-          </div>
-        ) : row && !parsedContent ? (
-          <div className="mt-8 rounded-2xl border border-[#e5dfd6] bg-white p-6 sm:p-8">
-            <p className="text-base font-medium text-[#172033]">この My Note を表示できませんでした。</p>
-          </div>
-        ) : (
-          <MyNoteGenerator
-            planId={planId}
-            canGenerate={canGenerate}
-            initialBody={parsedContent?.body}
-          />
-        )}
-      </div>
-    </div>
+    <DocumentDetailShell
+      planId={planId}
+      planTitle={plan.title}
+      role={roleDef.role}
+      title="My Note"
+      description="いまの自分の考えを、あとから読み返せる形で残します。"
+      lastUpdatedText={lastUpdated}
+    >
+      {docError ? (
+        <DocumentStateCard
+          title="My Note を読み込めませんでした。"
+          description="しばらくしてから再度お試しください。"
+        />
+      ) : row && !parsedContent ? (
+        <DocumentStateCard title="この My Note を表示できませんでした。" />
+      ) : (
+        <MyNoteGenerator planId={planId} canGenerate={canGenerate} initialBody={parsedContent?.body} />
+      )}
+    </DocumentDetailShell>
   );
 }

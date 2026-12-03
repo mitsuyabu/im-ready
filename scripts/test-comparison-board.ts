@@ -571,7 +571,7 @@ console.log("Test 17: Plan Home への組み込み（主要機能カードの下
     (planHomeCode.match(/<ComparisonBoard/g) ?? []).length === 1,
     "Plan Home に 1 つだけ（同じ画面に二重で置かない）",
   );
-  const idxCards = planHomeCode.lastIndexOf("lg:col-start-1 lg:row-start-3");
+  const idxCards = planHomeCode.indexOf("<PlanHomeFeatureCards");
   const idxBoard = planHomeCode.indexOf("<ComparisonBoard");
   const idxFooter = planHomeCode.indexOf("<DeletePlanButton");
   assert(idxCards > 0 && idxBoard > idxCards, "4 つの主要機能カードの後ろにある");
@@ -601,39 +601,42 @@ console.log("Test 17: Plan Home への組み込み（主要機能カードの下
   );
 }
 
-console.log("Test 17b: My Karte には重複表示されない（移動であって複製ではない）");
+console.log("Test 17b: Documents には重複表示されない（移動であって複製ではない）");
 {
-  assert(!myKarteCode.includes("<ComparisonBoard"), "My Karte に比較ボードは無い");
+  assert(!myKarteCode.includes("<ComparisonBoard"), "Documents に比較ボードは無い");
   assert(
     !myKarteSource.includes('from "@/components/ComparisonBoard"'),
-    "My Karte は比較ボードを import していない",
+    "Documents は比較ボードを import していない",
   );
-  // 資料室としての既存機能は残す
+  // 資料室としての既存機能は残す。
+  // 希望・条件と候補校は My Plan へ移したので、ここには無い（Test 3 / Test 17b-2 で別途確認）。
   for (const [needle, label] of [
-    ["<MyKarteSummaryTiles", "サマリータイル"],
-    ["<MyKarteNoteSection", "My Note"],
-    ["<MyKarteConditionsSection", "Study Plan（希望・条件）"],
-    ["<MyKarteSchoolsSection", "School Comparison（候補校）"],
+    ["createdCount", "作成状況（タイトル近くの小さな 1 行）"],
+    ["my_note", "My Note（資料カード）"],
+    ["study_plan", "Study Plan（資料）"],
     ["parent_explanation", "Parent Explanation"],
     ["consultationUpdatedAt", "Consultation Sheet"],
   ] as const) {
-    assert(myKarteCode.includes(needle), `My Karte に ${label} が残っている`);
+    assert(myKarteCode.includes(needle), `Documents に ${label} が残っている`);
   }
   // 取り除いた跡に専用の余白を足していない（セクション間の余白は space-y 1 か所のまま）
   assert(
-    myKarteCode.includes('className="mt-10 space-y-12 sm:mt-12 sm:space-y-16"'),
-    "セクション間の余白は従来どおり space-y でまとめて決めている（空白が残らない）",
+    myKarteCode.includes('className="mt-8 space-y-12 sm:mt-10 sm:space-y-14"'),
+    "セクション間の余白は space-y でまとめて決めている（空白が残らない）",
   );
   assert(
     (myKarteCode.match(/space-y-12/g) ?? []).length === 1,
     "余白の指定を増やしていない",
   );
-  // サマリータイルの「比較中の案」は同じストアを見るので、移動後も件数がずれない
-  const tiles = readFileSync("components/MyKarteSummaryTiles.tsx", "utf8");
+  // 比較ボードの件数タイルは Documents から外れた（資料室の役割と合わないため）。
+  // 件数を出す唯一の場所が比較ボード本体になったので、表示がずれる余地が無い。
   assert(
-    tiles.includes("getComparisonBoardCountSnapshot") &&
-      tiles.includes("subscribeComparisonBoard"),
-    "サマリータイルは比較ボードと同じストアを購読している（移動後も件数が一致する）",
+    !myKarteCode.includes("<MyKarteSummaryTiles"),
+    "条件 / 学校候補 / 比較中の案のタイルは Documents に残っていない",
+  );
+  assert(
+    !myKarteCode.includes("comparisonBoardStore") && !myKarteSource.includes("comparisonBoardStore"),
+    "Documents は比較ボードのストアを参照していない",
   );
 }
 

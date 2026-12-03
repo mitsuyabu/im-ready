@@ -18,6 +18,9 @@ import EditableSchools from "@/components/EditableSchools";
 import EditableTimeline from "@/components/EditableTimeline";
 import EditablePlanDuration from "@/components/EditablePlanDuration";
 import SavedSchoolMainCard from "@/components/SavedSchoolCard";
+import MyKarteConditionsSection from "@/components/MyKarteConditionsSection";
+import MyKarteSchoolsSection, { type MyKarteSchoolRow } from "@/components/MyKarteSchoolsSection";
+import type { ConditionSlot } from "@/lib/karteConditionSlots";
 import PlanContextLabel from "@/components/PlanContextLabel";
 import PlanBackLink from "@/components/PlanBackLink";
 import MyPlanOutline from "@/components/MyPlanOutline";
@@ -34,6 +37,13 @@ import { getMyPlanHeroImage } from "@/lib/planCover";
  *
  * School & English / Timeline は今回 read-only（Step 2-4 / 2-7）。blueprint unavailable の場合は
  * 編集 UI を出さず（editingEnabled=false）、警告 ＋ Karte 候補中心の表示にする。
+ *
+ * 試験的な再設計で加わったもの（どちらも既存コンポーネントをそのまま置いている）:
+ *   - Conditions セクション … My Karte の Study Plan グリッド（MyKarteConditionsSection）。
+ *     Karte / Worksheet 由来の希望・条件で、**read-only**（plan_blueprint には書かない）。
+ *   - School & English の中の School Comparison（MyKarteSchoolsSection）… 候補校の一覧。
+ *     「保存した学校（＝このプランで考えている学校）」とは別ブロックとして下に置き、
+ *     候補校を決定済みの学校として扱わない。
  */
 
 /* ------------------------------------------------------------------ */
@@ -76,11 +86,6 @@ const SchoolIcon = ({ className }: IconProps) => (
     <path d="M4 21V9l8-5 8 5v12M4 21h16M9 21v-6h6v6" />
   </svg>
 );
-const ArrowRightIcon = ({ className }: IconProps) => (
-  <svg {...svgProps(className)}>
-    <path d="M5 12h14M13 6l6 6-6 6" />
-  </svg>
-);
 /* YOUR YEARLY PLAN の各フェーズに添える小さな line icon（装飾。主役にしない）。 */
 const BookIcon = ({ className }: IconProps) => (
   <svg {...svgProps(className)}>
@@ -121,6 +126,7 @@ const CompassIcon = ({ className }: IconProps) => (
 // section title は「しっかり読める濃色」。各セクションの色相は保ちつつ、暗めに寄せる。
 const SECTION_ACCENT: Record<MyPlanSectionId, string> = {
   goals: "#4b5b3e",
+  conditions: "#6a6350",
   destination: "#33506a",
   accommodation: "#5b5270",
   school: "#3f5a3b",
@@ -943,10 +949,19 @@ function MyPlanCard({
 /* School & English（My Plan に保存済みの学校だけ表示。候補校の比較は School Comparison の役割）  */
 /* ------------------------------------------------------------------ */
 
-function SchoolBody({ view, planId }: { view: MyPlanView; planId: string }) {
-  // My Plan に保存した学校だけを表示する。候補校の比較は School Comparison の役割。
+function SchoolBody({
+  view,
+  planId,
+  schoolCandidates,
+}: {
+  view: MyPlanView;
+  planId: string;
+  /** School Comparison（候補にあがっている学校）。保存済みの学校とは別物。 */
+  schoolCandidates: MyKarteSchoolRow[];
+}) {
+  // My Plan に保存した学校だけを「このプランで考えている学校」として表示する。
+  // 候補校の一覧（School Comparison）はその下に別ブロックで置く。
   const { savedSchools, englishRef } = view.school;
-  const comparisonHref = `/plans/${planId}/documents/school-comparison`;
   const hasSaved = savedSchools.length > 0;
 
   // メインカードに出す「軸にしている」1 校（selected → preferred → 先頭）。
@@ -1003,13 +1018,18 @@ function SchoolBody({ view, planId }: { view: MyPlanView; planId: string }) {
         </div>
       )}
 
-      <Link
-        href={comparisonHref}
-        className="btn-quiet mt-5 px-4 py-2"
-      >
-        {hasSaved ? "School Comparison を見る" : "学校を比較する"}
-        <ArrowRightIcon className="h-4 w-4" />
-      </Link>
+      {/*
+        School Comparison（候補にあがっている学校）。My Karte から**そのまま**移動してきた
+        既存コンポーネントで、見出し・蛍光ライムの校数・「学校を比較する →」の導線・
+        白い一覧・連番・都市チップ・区切り線はすべて従来のまま。
+        ここに並ぶのは AI相談で提示された**候補**であって、決定した学校ではない。
+        決定済み／検討中の状態は上の「保存した学校の状態」で管理する。
+        以前このカードの末尾にあった「School Comparison を見る」ボタンは、この見出しの
+        「学校を比較する →」と同じ遷移先なので重複を避けて外した。
+      */}
+      <div className="mt-8 border-t border-[var(--mk-border)] pt-6">
+        <MyKarteSchoolsSection planId={planId} schools={schoolCandidates} />
+      </div>
     </>
   );
 }
@@ -1018,7 +1038,18 @@ function SchoolBody({ view, planId }: { view: MyPlanView; planId: string }) {
 /* section dispatch                                                   */
 /* ------------------------------------------------------------------ */
 
-function renderSectionBody(id: MyPlanSectionId, view: MyPlanView, planId: string): React.ReactNode {
+/** セクション描画に必要な、view 以外の read-only データ（Karte / 候補校 由来）。 */
+type SectionExtras = {
+  conditionSlots: ConditionSlot[];
+  schoolCandidates: MyKarteSchoolRow[];
+};
+
+function renderSectionBody(
+  id: MyPlanSectionId,
+  view: MyPlanView,
+  planId: string,
+  extras: SectionExtras,
+): React.ReactNode {
   const editingEnabled = view.blueprintAvailable;
 
   switch (id) {
@@ -1036,6 +1067,21 @@ function renderSectionBody(id: MyPlanSectionId, view: MyPlanView, planId: string
           layout="rows"
           editingEnabled={editingEnabled}
         />
+      );
+    case "conditions":
+      /*
+        AI相談 / Worksheet で整理した希望・条件。My Karte の Study Plan グリッドを
+        そのまま置いている（lib/karteConditionSlots.ts の 10 スロット・データ取得・
+        「未整理」「未定」「AI相談とワークシートで内容が違います」の出し分けも従来どおり）。
+
+        **read-only**。Karte が正本で、ここから plan_blueprint には書き込まない。
+        編集可能に見せて保存されない見せかけの UI は作らない（完了報告 G / Q を参照）。
+        採用した値（行き先・期間など）は上のヒーローと各セクションが持つ。
+      */
+      return (
+        <div className="mt-4">
+          <MyKarteConditionsSection planId={planId} slots={extras.conditionSlots} />
+        </div>
       );
     case "destination":
       return (
@@ -1061,7 +1107,9 @@ function renderSectionBody(id: MyPlanSectionId, view: MyPlanView, planId: string
         />
       );
     case "school":
-      return <SchoolBody view={view} planId={planId} />;
+      return (
+        <SchoolBody view={view} planId={planId} schoolCandidates={extras.schoolCandidates} />
+      );
     case "work":
       return (
         <EditablePlanItems
@@ -1129,18 +1177,25 @@ function renderSectionBody(id: MyPlanSectionId, view: MyPlanView, planId: string
 /* page                                                               */
 /* ------------------------------------------------------------------ */
 
-const WIDE_SECTIONS = new Set<MyPlanSectionId>(["school", "timeline"]);
+/** 本文幅いっぱい（PC で 2 列ぶん）を使うセクション。中身がグリッド / 図のもの。 */
+const WIDE_SECTIONS = new Set<MyPlanSectionId>(["conditions", "school", "timeline"]);
 
 export default function MyPlan({
   planId,
   planTitle,
   view,
   lastUpdated,
+  conditionSlots,
+  schoolCandidates,
 }: {
   planId: string;
   planTitle: string;
   view: MyPlanView;
   lastUpdated: string | null;
+  /** Conditions セクションに出す希望・条件（Karte / Worksheet 由来・read-only）。 */
+  conditionSlots: ConditionSlot[];
+  /** School & English セクションに出す候補校（School Comparison・read-only）。 */
+  schoolCandidates: MyKarteSchoolRow[];
 }) {
   // 何も無く、かつ編集もできない（blueprint unavailable）ときだけ onboarding。
   // 編集可能なら空でも各セクションの「＋ 追加」から自分で作り始められる（§74）。
@@ -1288,7 +1343,7 @@ export default function MyPlan({
               accent={SECTION_ACCENT[s.id]}
               span={WIDE_SECTIONS.has(s.id) ? "sm:col-span-2" : ""}
             >
-              {renderSectionBody(s.id, view, planId)}
+              {renderSectionBody(s.id, view, planId, { conditionSlots, schoolCandidates })}
             </MyPlanCard>
           ))}
         </div>

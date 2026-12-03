@@ -1,5 +1,5 @@
 /**
- * My Karte トップ（/plans/[planId]/documents）のダッシュボード化の確認スクリプト。
+ * Documents トップ（/plans/[planId]/documents。旧 My Karte）の確認スクリプト。
  * DB・Anthropic・ネットワークへは一切接続しない（ソースと pure な変換層だけを見る）。
  *
  *   npx tsx scripts/test-my-karte-dashboard.ts
@@ -12,6 +12,8 @@
  *   5. 親向け説明資料と Consultation Sheet は既存のカード形式のまま
  *   6. セクションの順序が仕様どおり
  *   7. 全体を 1 枚の大きなカードで囲っていない
+ *   8. 試験的な再設計後: 希望・条件（Study Plan のグリッド）と School Comparison は
+ *      My Plan へ移り、Documents には**資料だけ**が残っている（両方には置かない）
  */
 
 import { readFileSync } from "node:fs";
@@ -40,7 +42,11 @@ const conditionsSection = readFileSync("components/MyKarteConditionsSection.tsx"
 const schoolsSection = readFileSync("components/MyKarteSchoolsSection.tsx", "utf8");
 const sectionHeader = readFileSync("components/MyKarteSectionHeader.tsx", "utf8");
 const workspaceHeader = readFileSync("components/DocumentsWorkspaceHeader.tsx", "utf8");
-const summaryTiles = readFileSync("components/MyKarteSummaryTiles.tsx", "utf8");
+/** 資料カードのグループ分け（自分のための資料 / 伝える・相談する）。 */
+const docSections = readFileSync("components/DocumentsSections.tsx", "utf8");
+/** 移動先（My Plan）。Documents から消えた機能がそちらに在ることまで確認する。 */
+const myPlanPage = readFileSync("app/plans/[planId]/my-plan/page.tsx", "utf8");
+const myPlan = readFileSync("components/MyPlan.tsx", "utf8");
 const globalsCss = readFileSync("app/globals.css", "utf8");
 const workspaceCard = readFileSync("components/DocumentWorkspaceCard.tsx", "utf8");
 const comparisonBoard = readFileSync("components/ComparisonBoard.tsx", "utf8");
@@ -84,15 +90,19 @@ console.log("Test 1: 認証・所有者確認・エラー処理は変えてい�
     page.includes("資料を読み込めませんでした。"),
     "エラー時の文言はそのまま（原因を断定しない）",
   );
-  // Karte / Worksheet も同じ planId で読む（所有者確認を通ったあと）
+  // 資料一覧は「資料が在るか・いつ更新したか」だけを読む。My Note の中身（Karte / Worksheet）は
+  // 詳細画面が読むので、この一覧では読まない（必要以上に読まない）。
   assert(
-    page.includes("loadPlanKarte(supabase, planId)") &&
-      page.includes("loadPlanWorksheet(supabase, planId)"),
-    "Karte / Worksheet も同じ planId で読む",
+    !page.includes("loadPlanKarte(") && !page.includes("loadPlanWorksheet("),
+    "資料一覧は Karte / Worksheet を読まない",
   );
   const idxPlanCheck = page.indexOf("notFound()");
-  const idxKarte = page.indexOf("loadPlanKarte(supabase, planId)");
-  assert(idxKarte > idxPlanCheck, "所有者確認のあとで Karte を読む");
+  const idxDocs = page.indexOf('.from("plan_documents")');
+  assert(idxDocs > idxPlanCheck, "所有者確認のあとで資料を読む");
+  assert(
+    page.includes("loadConsultationSheet(supabase, planId)"),
+    "Consultation Sheet も同じ planId で読む",
+  );
 }
 
 console.log("Test 2: ページ表示時に AI 生成を呼ばない");
@@ -104,24 +114,24 @@ console.log("Test 2: ページ表示時に AI 生成を呼ばない");
     !allSectionCode.includes("fetch(") && !/anthropic/i.test(allSectionCode),
     "各セクションも AI・API を呼ばない",
   );
-  // 使うのは既存の pure な変換層だけ
-  for (const builder of [
-    "buildMyNoteBuckets(karte, worksheetState)",
-    "buildKarteConditionSlots(karte, worksheetState)",
-    "buildSchoolComparisonView(",
-  ]) {
-    assert(page.includes(builder), `既存の変換層 ${builder} を使っている`);
+  // 使うのは既存の pure な変換層だけ。
+  // 条件スロットと候補校は My Plan へ移ったので、そちらで同じ変換層を使っていることを見る。
+  const myNotePage = readFileSync("app/plans/[planId]/documents/my-note/page.tsx", "utf8");
+  for (const [builder, src, where] of [
+    ["buildMyNoteBuckets(", myNotePage, "My Note 詳細"],
+    ["buildKarteConditionSlots(karte, worksheetState)", myPlanPage, "My Plan"],
+    ["buildSchoolComparisonView(", myPlanPage, "My Plan"],
+  ] as const) {
+    assert(src.includes(builder), `既存の変換層 ${builder} を使っている（${where}）`);
   }
 }
 
-console.log("Test 3: セクションの順序が仕様どおり");
+console.log("Test 3: セクションの順序が仕様どおり（資料だけが残っている）");
 {
   const order = [
-    ["DocumentsWorkspaceHeader", "ヘッダー（タイトル・説明・Current Plan）"],
-    ["MyKarteNoteSection", "My Note"],
-    ["MyKarteConditionsSection", "Study Plan"],
-    ["MyKarteSchoolsSection", "School Comparison"],
-    ["伝える・相談する", "伝える・相談する"],
+    ["DocumentsWorkspaceHeader", "ヘッダー（タイトル・作成済み件数・Current Plan）"],
+    ["DocumentsSections", "主要資料のカード一覧（親向け説明資料 / Consultation Sheet）"],
+    ["OtherDocumentsList", "その他の資料"],
   ] as const;
   let prev = -1;
   for (const [needle, label] of order) {
@@ -130,27 +140,51 @@ console.log("Test 3: セクションの順序が仕様どおり");
     assert(idx > prev, `${label} が正しい位置にある（実際の位置: ${idx}）`);
     prev = idx;
   }
-  // Comparison Board は Plan Home（留学計画の司令塔）へ移した。My Karte は資料室として
-  // 「自分の情報と、生成した資料」だけを持つ。両方に置かない（重複表示しない）。
-  assert(!pageCode.includes("<ComparisonBoard"), "Comparison Board は My Karte に無い（Plan Home へ移動）");
+
+  // Comparison Board は Plan Home（留学準備の拠点）にある。Documents には無い。
+  assert(!pageCode.includes("<ComparisonBoard"), "Comparison Board は Documents に無い（Plan Home にある）");
   assert(
     !page.includes('from "@/components/ComparisonBoard"'),
-    "My Karte は Comparison Board を import していない",
+    "Documents は Comparison Board を import していない",
   );
   assert(
     readFileSync("app/plans/[planId]/page.tsx", "utf8").includes("<ComparisonBoard"),
     "Comparison Board は Plan Home にある",
   );
+
+  // 希望・条件（Study Plan のグリッド）と School Comparison は My Plan へ移動した。
+  // 「両方に置く」のではなく「移す」なので、Documents 側には残っていない。
+  assert(!pageCode.includes("<MyKarteConditionsSection"), "希望・条件のグリッドは Documents に無い");
+  assert(!pageCode.includes("<MyKarteSchoolsSection"), "School Comparison は Documents に無い");
+  assert(
+    !page.includes('from "@/components/MyKarteConditionsSection"') &&
+      !page.includes('from "@/components/MyKarteSchoolsSection"'),
+    "移動した 2 つのコンポーネントは import も消えている",
+  );
+  assert(
+    !pageCode.includes("buildKarteConditionSlots") && !pageCode.includes("buildSchoolComparisonView"),
+    "移動したセクションのためのデータ組み立ても Documents から消えている",
+  );
+  // 移動先に在ることまで確認する（どこにも無い、にならないように）
+  assert(
+    stripComments(myPlan).includes("<MyKarteConditionsSection"),
+    "希望・条件のグリッドは My Plan にある",
+  );
+  assert(stripComments(myPlan).includes("<MyKarteSchoolsSection"), "School Comparison は My Plan にある");
+  assert(
+    myPlanPage.includes("buildKarteConditionSlots(karte, worksheetState)") &&
+      myPlanPage.includes("buildSchoolComparisonView("),
+    "My Plan 側も既存の pure な変換層をそのまま使っている",
+  );
+
   // 取り除いた跡に余白が残っていない（セクション間の余白は space-y 1 か所のまま）
   assert(
     (pageCode.match(/space-y-12/g) ?? []).length === 1,
     "セクション間の余白は従来どおり 1 か所でまとめて決めている",
   );
-  // School Comparison（候補校の比較資料）は別機能なので My Karte に残す
-  assert(pageCode.includes("<MyKarteSchoolsSection"), "School Comparison は My Karte に残っている");
   assert(
-    pageCode.includes("buildSchoolComparisonView("),
-    "School Comparison の組み立ても従来どおり",
+    !/mt-\d+"\s*\/>/.test(pageCode),
+    "削除したセクションの跡に空の余白ブロックを残していない",
   );
 }
 
@@ -163,6 +197,7 @@ console.log("Test 4: 既存の詳細画面・資料機能への導線が消え�
     "documents/consultation-sheet",
   ];
   for (const route of routes) {
+    // School Comparison の入口は My Plan へ移ったので、そちらも探す（どこかから必ず行ける）。
     assert(
       page.includes(route) ||
         noteSection.includes(route) ||
@@ -171,6 +206,11 @@ console.log("Test 4: 既存の詳細画面・資料機能への導線が消え�
       `${route} への導線が残っている`,
     );
   }
+  assert(page.includes("ROLE_ROUTE_SLUG.study_plan"), "Study Plan（資料）への導線が Documents にある");
+  assert(
+    stripComments(myPlan).includes("<MyKarteSchoolsSection"),
+    "School Comparison への導線は My Plan にある（Documents からは外した）",
+  );
   // 親向けは ROLE_ROUTE_SLUG 経由
   assert(
     page.includes("ROLE_ROUTE_SLUG.parent_explanation"),
@@ -192,38 +232,99 @@ console.log("Test 4: 既存の詳細画面・資料機能への導線が消え�
   );
   assert(
     schoolsSection.includes("学校を比較する →"),
-    "School Comparison の導線の文言が仕様どおり",
+    "School Comparison の導線の文言が仕様どおり（移動後も変えていない）",
+  );
+  // 詳細画面の URL は既存リンクのために変えない。戻り先だけ My Plan に合わせる。
+  const schoolComparisonPage = readFileSync(
+    "app/plans/[planId]/documents/school-comparison/page.tsx",
+    "utf8",
+  );
+  assert(
+    schoolComparisonPage.includes('<PlanBackLink href={`/plans/${planId}/my-plan`} label="My Plan へ戻る" />'),
+    "School Comparison の詳細画面からは My Plan へ戻れる",
   );
   // その他の資料の一覧も残っている
   assert(page.includes("その他の資料") && page.includes("otherRows"), "その他の資料の一覧は残っている");
   assert(page.includes("planDocumentTypeLabel"), "その他の資料の type ラベルもそのまま");
 }
 
-console.log("Test 5: 親向け・Consultation Sheet は既存のカード形式のまま");
+console.log("Test 5: 主要資料は「相手に伝える」2 種だけ。My Note / Study Plan は一覧から外れた");
 {
+  assert(page.includes("<DocumentsSections"), "資料一覧は共通コンポーネントで置いている");
   assert(
-    (page.match(/<DocumentWorkspaceCard/g) ?? []).length === 2,
-    "カードは 2 枚だけ（親向け・Consultation Sheet）",
+    (docSections.match(/<DocumentWorkspaceCard/g) ?? []).length === 1,
+    "カードは同じ 1 つの DocumentWorkspaceCard で描いている",
   );
+  assert(
+    (page.match(/const primaryCards: DocumentCardSpec\[\]/g) ?? []).length === 1,
+    "主要資料の定義がある",
+  );
+  for (const key of ["parent_explanation", "consultation_sheet"]) {
+    assert(page.includes(`key: "${key}"`), `${key} が主要資料にある`);
+  }
+  const primaryBlock = page.slice(
+    page.indexOf("const primaryCards"),
+    page.indexOf("const otherDocuments"),
+  );
+  assert(!primaryBlock.includes('key: "my_note"'), "My Note は主要資料に入っていない");
+  assert(!primaryBlock.includes('key: "study_plan"'), "Study Plan は主要資料に入っていない");
+  assert(!primaryBlock.includes('variant: "note"'), "My Note のカードは出していない");
+  assert(!primaryBlock.includes('variant: "plan"'), "Study Plan のカードは出していない");
+  // 2 種類しかないのでグループ見出しは置かない
+  assert(!docSections.includes('eyebrow="Personal"'), "PERSONAL のグループ見出しは無い");
+  assert(!stripComments(docSections).includes("自分のための資料"), "グループ見出しの文言も無い");
+  // variant・共有バッジ・取得処理は従来のまま
   assert(page.includes('variant: "parent"'), "親向けカードの variant はそのまま");
-  assert(page.includes('variant="consult"'), "Consultation Sheet の variant はそのまま");
-  assert(page.includes("shareBadge"), "親向けの共有バッジはそのまま");
+  assert(page.includes('variant: "consult"'), "Consultation Sheet の variant はそのまま");
+  assert(page.includes("shareBadge: true"), "親向けの共有バッジはそのまま");
   assert(
     page.includes("loadConsultationSheet(supabase, planId)"),
     "Consultation Sheet の更新日の取得はそのまま",
   );
   assert(
-    page.includes("整理した内容を、相手に合わせた資料に。"),
-    "セクションの説明文が仕様どおり",
+    docSections.includes("grid-cols-1") && docSections.includes("sm:grid-cols-2"),
+    "スマートフォン 1 列・PC 2 列",
   );
-  assert(
-    page.includes("sm:grid-cols-2"),
-    "PC は 2 列・スマートフォンは 1 列",
-  );
+  assert(!docSections.includes("lg:grid-cols-3"), "3 列には並べない");
   assert(
     page.includes("相談シートをひらく →") && page.includes("内容をみる →"),
     "カードの CTA 文言は従来のまま",
   );
+  const cardSrc = readFileSync("components/DocumentWorkspaceCard.tsx", "utf8");
+  assert(!/\bh-\[\d+px\]|\bmin-h-\[\d+px\]/.test(cardSrc), "カードに固定の高さを持たせていない");
+  assert(cardSrc.includes("flex h-full flex-col"), "高さはグリッドの行に合わせる");
+  assert(cardSrc.includes("mt-auto"), "CTA はカード下端に固定（2 枚で位置が揃う）");
+}
+
+console.log("Test 5b: My Note / Study Plan は機能ごと消していない（作成済みなら必ず開ける）");
+{
+  for (const f of [
+    "app/plans/[planId]/documents/my-note/page.tsx",
+    "app/plans/[planId]/documents/study-plan/page.tsx",
+    "components/MyNoteGenerator.tsx",
+    "components/MyNoteBody.tsx",
+    "components/StudyPlanGenerator.tsx",
+    "components/StudyPlanBody.tsx",
+    "app/api/documents/my-note/route.ts",
+    "app/api/documents/study-plan/route.ts",
+    "lib/myNoteView.ts",
+    "lib/studyPlanView.ts",
+    "lib/myNoteBuckets.ts",
+  ]) {
+    assert(readFileSync(f, "utf8").length > 0, `${f} は残っている`);
+  }
+  assert(page.includes("const otherDocuments: OtherDocumentSpec[]"), "その他の資料の定義がある");
+  const otherBlock = page.slice(page.indexOf("const otherDocuments"), page.indexOf("  return ("));
+  assert(otherBlock.includes("noteDoc"), "作成済みの My Note を含める");
+  assert(otherBlock.includes("studyPlanDoc"), "作成済みの Study Plan を含める");
+  assert(otherBlock.includes("ROLE_ROUTE_SLUG.my_note"), "My Note 詳細への導線がある");
+  assert(otherBlock.includes("ROLE_ROUTE_SLUG.study_plan"), "Study Plan 詳細への導線がある");
+  assert(otherBlock.includes("...otherRows.map"), "未分類の既存 document も従来どおり並べる");
+  assert(otherBlock.includes("...(noteDoc"), "未作成の My Note は出さない（条件付き）");
+  assert(otherBlock.includes("...(studyPlanDoc"), "未作成の Study Plan は出さない（条件付き）");
+  assert(docSections.includes("export function OtherDocumentsList"), "その他の資料の一覧コンポーネントがある");
+  assert(docSections.includes("item.href ? ("), "詳細ページがあるものはリンクにする");
+  assert(docSections.includes("if (items.length === 0) return null"), "1 件も無ければ節ごと出さない");
 }
 
 console.log("Test 6: 大きな資料作成カードの一覧には戻っていない");
@@ -237,17 +338,16 @@ console.log("Test 6: 大きな資料作成カードの一覧には戻ってい�
     "role ごとにカードを作る map は残っていない",
   );
   assert(!page.includes("DOCUMENT_ORDER"), "旧カードの並び順定義は残っていない");
+  // My Note は**他の資料と同じ大きさのカード**。大きな Bento には戻していない。
+  assert(!pageCode.includes("<MyKarteNoteSection"), "My Note の大きな Bento は Documents に無い");
   assert(
-    !/<DocumentWorkspaceCard[\s\S]*?variant="note"/.test(page),
-    "My Note は大きなカードに戻っていない",
+    !page.includes('from "@/components/MyKarteNoteSection"'),
+    "Documents は Bento コンポーネントを import していない",
   );
-  assert(
-    !/variant="plan"|variant: "plan"/.test(page),
-    "Study Plan は大きなカードに戻っていない",
-  );
+  assert(!pageCode.includes("buildMyNoteBuckets"), "Bento 用のデータ組み立ても残っていない");
   assert(
     !/variant="compare"|variant: "compare"/.test(page),
-    "School Comparison は大きなカードに戻っていない",
+    "School Comparison のカードは Documents に戻っていない（My Plan へ移動）",
   );
   // 全体を 1 枚の大きなカードで囲っていない（セクションは余白と見出しで区切る）
   assert(
@@ -343,12 +443,13 @@ console.log("Test 8: Study Plan セクションは未整理・未定・複数候
 
 console.log("Test 9: School Comparison セクションは保存済みの候補校だけを出す");
 {
+  // セクション自体は My Plan へ移ったので、組み立ては My Plan 側で見る（作り方は不変）。
   assert(
-    page.includes("buildSchoolComparisonView(") && page.includes("AUSTRALIA_SCHOOLS"),
+    myPlanPage.includes("buildSchoolComparisonView(") && myPlanPage.includes("AUSTRALIA_SCHOOLS"),
     "候補校は既存の変換層＋学校マスタから取る",
   );
   assert(
-    page.includes("school.nameJa?.trim() ? school.nameJa : school.name"),
+    myPlanPage.includes("school.nameJa?.trim() ? school.nameJa : school.name"),
     "学校名はマスタの表記をそのまま使う",
   );
   // 件数はセクション見出しの meta（pill）として出す。
@@ -424,7 +525,8 @@ console.log("Test 10: データが無い / 一部しかない場合も壊れな�
 
 console.log("Test 11: ヘッダーと Current Plan はそのまま");
 {
-  assert(workspaceHeader.includes("My Karte"), "タイトルは My Karte");
+  assert(workspaceHeader.includes('<h1 className="mk-page-title">Documents</h1>'), "タイトルは Documents");
+  assert(!/>My Karte</.test(workspaceHeader), "ヘッダーに My Karte の表示は残っていない");
   assert(workspaceHeader.includes("Current Plan"), "Current Plan のラベルがある");
   assert(workspaceHeader.includes("{title}"), "出すのは実際の plan.title だけ");
   assert(
@@ -436,8 +538,8 @@ console.log("Test 11: ヘッダーと Current Plan はそのまま");
     "最終更新の出し方は従来のまま",
   );
   assert(
-    workspaceHeader.includes("確認・整理・比較"),
-    "説明文がダッシュボードの役割を説明している",
+    workspaceHeader.includes("留学への思いや計画を、家族や相談相手に伝えるための資料をまとめます。"),
+    "説明文が「相手に伝えるための資料」という役割を説明している",
   );
 }
 
@@ -457,35 +559,53 @@ console.log("Test 12: My Plan（確定した実行計画）と混同しない");
   );
 }
 
-console.log("Test 13: ページ冒頭のサマリータイルは、実データの件数だけを出す");
+console.log("Test 13: 作成状況はタイトル近くの小さな 1 行だけ（大きなタイルは廃止）");
 {
-  assert(page.includes("<MyKarteSummaryTiles"), "ページ冒頭にサマリータイルがある");
+  assert(!page.includes("<DocumentsSummaryTiles"), "大きなサマリータイルは置いていない");
+  assert(!page.includes("<MyKarteSummaryTiles"), "条件 / 学校候補 / 比較中の案のタイルも置いていない");
   assert(
-    page.includes("conditionsFilled={countFilledConditionSlots(conditionSlots)}"),
-    "整理した条件の件数は、条件スロットを数えた実データ",
+    workspaceHeader.includes('<p className="mk-meta mt-2">') && workspaceHeader.includes("作成済み"),
+    "作成状況はタイトルのすぐ下に小さく 1 行で出す",
   );
-  assert(page.includes("schoolCount={schoolRows.length}"), "学校候補の件数は実データ");
+  // 件数は実データの実在チェックだけから作る
+  // 数えるのは主要資料 2 種だけ。「その他の資料」の件数と混ぜない。
+  assert(page.includes("const primaryCreated = ["), "件数の材料はページ側で実データから組み立てている");
+  assert(page.includes("parentDoc != null"), "親向けの作成状況は plan_documents の実在チェック");
+  const countBlock = page.slice(page.indexOf("const primaryCreated"), page.indexOf("const primaryCards"));
   assert(
-    summaryTiles.includes("getComparisonBoardCountSnapshot"),
-    "比較中の案の件数は比較ボードの実データ",
+    !countBlock.includes("noteDoc") && !countBlock.includes("studyPlanDoc"),
+    "その他の資料（My Note / Study Plan）は主要資料の件数に混ぜていない",
   );
-  // 根拠のない指標を作らない
-  // グラデーションの色停止（0% / 45%）を誤検出しないよう、style の中身を除いてから見る。
-  const tileCode = stripComments(summaryTiles)
-    .replace(/style=\{\{[\s\S]*?\}\}/g, "")
-    .replace(/background:[\s\S]*?,\n/g, "");
-  for (const forbidden of ["%", "達成", "スコア", "score", "progress", "chart", "率"]) {
-    assert(!tileCode.includes(forbidden), `タイルに ${forbidden} のような指標を作っていない`);
+  assert(
+    page.includes("consultationUpdatedAt != null"),
+    "Consultation Sheet の作成状況は plan_consultation_sheet の実在チェック",
+  );
+  assert(
+    page.includes("const createdCount = primaryCreated.filter(Boolean).length"),
+    "作成済み件数は数えているだけ（固定値・推定値を入れない）",
+  );
+  assert(
+    page.includes("createdCount={documentsError ? null : createdCount}"),
+    "plan_documents が読めないときは件数を出さない（0 件と誤読させない）",
+  );
+  assert(
+    page.includes("totalCount={documentsError ? null : primaryCreated.length}"),
+    "分母も主要資料の数だけ",
+  );
+  assert(
+    workspaceHeader.includes("作成済みの資料 {createdCount}件"),
+    "件数の文言は「作成済みの資料 n件」",
+  );
+  assert(
+    workspaceHeader.includes("createdCount != null &&"),
+    "件数が無ければ行ごと出さない",
+  );
+  // 「全部作らせる」表示は作らない
+  const headerCode = stripComments(workspaceHeader);
+  for (const forbidden of ["未作成", "達成", "スコア", "progress", "％", "残り"]) {
+    assert(!headerCode.includes(forbidden), `ヘッダーに ${forbidden} のような進捗の強制表示が無い`);
   }
-  assert(
-    !/<svg|<canvas/.test(tileCode),
-    "グラフ（svg / canvas）を置いていない",
-  );
-  // サーバー側では端末の件数を知らないので 0 と断定しない
-  assert(
-    summaryTiles.includes('comparisonCount === null ? "—"'),
-    "復元前は 0 ではなく「—」を出す（数字が入れ替わって見えないようにする）",
-  );
+  assert(!/<svg|<canvas/.test(headerCode), "グラフ（svg / canvas）を置いていない");
 }
 
 console.log("Test 14: 情報の強弱（同じ見た目の箱が並ぶだけになっていない）");
@@ -567,18 +687,23 @@ console.log("Test 14: 情報の強弱（同じ見た目の箱が並ぶだけに�
     condCode.includes("grid-cols-2") && condCode.includes("lg:grid-cols-3"),
     "スマートフォン 2 列・PC 3 列は維持",
   );
-  // Study Plan の文字は My Note と同じ共通クラスで組む（セクションごとに px を決めない）
+  // Conditions は「ラベル・値・出所」で大きさ・太さ・色を変える（全部同じにしない）。
   assert(
-    !/text-\[\d+px\]/.test(condCode),
-    "Study Plan は文字サイズを px で直書きしていない（共通クラスに集約）",
+    /text-\[13px\] font-medium[^"]*text-\[var\(--mk-sub\)\]/.test(condCode),
+    "項目ラベルは 13px / medium / 弱い色",
   );
   assert(
-    condCode.includes("mk-item-label"),
-    "Study Plan の項目名は My Note の項目名と同じクラス",
+    /text-\[16px\] font-semibold[^"]*text-\[var\(--mk-ink\)\]/.test(condCode),
+    "項目の値は 16px / semibold / 濃い色（いちばん強い）",
   );
   assert(
-    condCode.includes("mk-value") && condCode.includes("mk-value-empty"),
-    "値と「未定・未整理」は共通クラスで出す",
+    /text-\[16px\] font-normal[^"]*text-\[var\(--mk-sub\)\]/.test(condCode),
+    "「未定」「未整理」は値と同じ大きさで、太さと色だけ落とす",
+  );
+  assert(condCode.includes('className="mk-meta"'), "出所は共通の補助クラス（.mk-meta / 12px）");
+  assert(
+    !/text-\[(9|10|11)px\]/.test(condCode),
+    "読めないほど小さい文字は使っていない（12px 未満を置かない）",
   );
   assert(
     !/size: "lg" \| "sm"/.test(condCode) && !condCode.includes('size="lg"'),
@@ -595,33 +720,29 @@ console.log("Test 14: 情報の強弱（同じ見た目の箱が並ぶだけに�
   }
 }
 
-console.log("Test 15: 下段は「行動」エリアとして分けている");
+console.log("Test 15: 資料の一覧は見出し付きの 2 グループに分けている");
 {
+  // 主要資料は 2 枚だけなのでグループ見出しは置かない。見出しが残るのは「その他の資料」だけ。
   assert(
-    page.includes("伝える・相談する") &&
-      page.includes('className="mk-eyebrow"') &&
-      page.includes('className="mk-section-title mt-1.5"'),
-    "伝える・相談するは他セクションと同じ見出しクラスで下段に置く",
+    docSections.includes('<p className="mk-eyebrow">Archive</p>') &&
+      docSections.includes('<h2 className="mk-section-title mt-1.5">その他の資料</h2>'),
+    "その他の資料の見出しは他セクションと同じ共通クラス",
   );
   assert(
-    !pageCode.includes("bg-[#fbfaf7]"),
-    "下段を淡いアイボリーの面で囲うのはやめた（白いカードを canvas に置く構成へ）",
+    (docSections.match(/className="mk-eyebrow"/g) ?? []).length === 1 &&
+      (docSections.match(/className="mk-section-title mt-1\.5"/g) ?? []).length === 1,
+    "見出しの指定は 1 か所だけ（余分な見出しを足していない）",
+  );
+  assert(!pageCode.includes("bg-[#fbfaf7]"), "下段を淡いアイボリーの面で囲うのはやめたまま");
+  assert(pageCode.includes("bg-[var(--mk-canvas)]"), "ページの地は淡いグレーの canvas");
+  assert(!pageCode.includes("bg-worksheet-surface"), "この画面の地は専用の canvas を使う");
+  assert(
+    (docSections.match(/surface="#ffffff"/g) ?? []).length === 1,
+    "カードはすべて白（指定は 1 か所）",
   );
   assert(
-    pageCode.includes("bg-[var(--mk-canvas)]"),
-    "ページの地は淡いグレーの canvas",
-  );
-  assert(
-    !pageCode.includes("bg-worksheet-surface"),
-    "My Karte の地はアプリ全体の背景トークンではなく、この画面専用の canvas を使う",
-  );
-  assert(
-    (page.match(/surface="#ffffff"/g) ?? []).length === 2,
-    "面の上のカードは白にして背景に溶けないようにしている",
-  );
-  assert(
-    page.includes("整理した内容を、相手に合わせた資料に。"),
-    "説明文は仕様どおり",
+    docSections.includes("これまでに作成した資料です。内容はそのまま残っていて、いつでも読み返せます。"),
+    "その他の資料の説明文",
   );
 }
 
@@ -633,7 +754,7 @@ console.log("Test 16: 蛍光アクセントは「面」ではなく「アクセ�
   }
 
   const neonFiles: [string, string][] = [
-    ["MyKarteSummaryTiles", summaryTiles],
+    ["DocumentsSections", docSections],
     ["MyKarteSectionHeader", sectionHeader],
     ["MyKarteNoteSection", noteSection],
     ["MyKarteConditionsSection", conditionsSection],
@@ -670,20 +791,14 @@ console.log("Test 16: 蛍光アクセントは「面」ではなく「アクセ�
     "蛍光 pill の文字は near-black（--neon-ink）",
   );
 
-  // 使っている場所が「小さなもの」であることを型で示す
-  // タイル: 主役の 1 枚だけが蛍光のグラデーション。残り 2 枚は白のまま。
+  // 蛍光ライムは必要なところだけ。資料カードのグループには面として使わない。
   assert(
-    (summaryTiles.match(/radial-gradient/g) ?? []).length === 1,
-    "蛍光のグラデーションは主役のタイル 1 枚だけ",
-  );
-  assert(summaryTiles.includes("lead: true"), "主役のタイルを明示している");
-  assert(
-    (summaryTiles.match(/lead: true/g) ?? []).length === 1,
-    "主役のタイルは 1 枚だけ",
+    !/bg-\[var\(--neon-lime\)\]/.test(stripComments(docSections)),
+    "資料カードのグループは蛍光ライムの面を持たない",
   );
   assert(
-    summaryTiles.includes("rgba(255,255,255,0)"),
-    "グラデーションは白へ溶け込ませる（面のベタ塗りにしない）",
+    !/bg-\[var\(--neon-lime\)\]/.test(stripComments(workspaceHeader)),
+    "ヘッダーの件数も蛍光ライムで塗っていない",
   );
   // 見出しの件数 pill は蛍光のまま
   assert(
@@ -733,12 +848,12 @@ console.log("Test 16: 蛍光アクセントは「面」ではなく「アクセ�
   const condCode = stripComments(conditionsSection);
   assert(!/border-l border-t/.test(condCode), "条件グリッドに罫線を戻していない");
   assert(
-    condCode.includes("mk-value") && !/bg-\[var\(--neon/.test(condCode),
+    !/bg-\[var\(--neon/.test(condCode),
     "条件の値は落ち着いた濃色のまま（蛍光を本文・面に使わない）",
   );
   assert(
-    condCode.includes("PRIMARY_SLOT_IDS"),
-    "よく見る 4 項目を大きく、残りをコンパクトに出し分けている",
+    condCode.includes("const GROUPS") && condCode.includes("ALWAYS_VISIBLE_GROUP_IDS"),
+    "基本条件を先に出し、残りは展開で見せる（役割でグループ分けしている）",
   );
   assert(
     condCode.includes("bg-[var(--mk-block)]"),
@@ -811,9 +926,18 @@ console.log("Test 17: My Karte 全体のデザイン・タイポグラフィが�
     const code = stripComments(src);
     // pill・連番バッジのような小さな部品は役割が違うので専用サイズを持ってよい（§8）。
     // 文章（項目名・本文・補足情報）だけを見るため、それらの行は外す。
+    // 本文・値に 13px 以下の直書きを残さない。チップと「項目ラベル」は別枠
+    // （ラベルは 13px で意図的に小さくしており、.mk-meta / .mk-sub-text と同じ階層）。
     const textLines = code
       .split("\n")
-      .filter((line) => !line.includes("rounded-full"))
+      .filter(
+        (line) =>
+          !line.includes("rounded-full") &&
+          // 項目ラベル（13px / medium）とグループ見出し（13px / semibold）は
+          // 意図的に小さい「見出し側」の要素。本文・値ではないので対象外。
+          !line.includes("text-[13px] font-medium") &&
+          !line.includes("text-[13px] font-semibold"),
+      )
       .join("\n");
     assert(
       !/text-\[1[0-3]px\]/.test(textLines),
@@ -839,8 +963,8 @@ console.log("Test 17: My Karte 全体のデザイン・タイポグラフィが�
   assert(
     sectionHeader.includes("mk-section-title") &&
       comparisonBoard.includes("mk-section-title") &&
-      page.includes("mk-section-title"),
-    "Comparison Board と「伝える・相談する」も同じセクション見出しクラスを使う",
+      docSections.includes("mk-section-title"),
+    "Comparison Board と資料のグループ見出しも同じセクション見出しクラスを使う",
   );
 
   // 5) 角丸・影・内余白も共通クラス経由（カードごとにバラバラの rounded を持たない）
@@ -885,6 +1009,12 @@ console.log("Test 17: My Karte 全体のデザイン・タイポグラフィが�
     "components/PlanJourneyRibbon.tsx",
     "components/WorksheetSectionDetail.tsx",
     "components/MyPlan.tsx",
+    // 今回切り出した共通コンポーネント（中身は従来と同じ共通クラスを使う）
+    "components/PlanHomeFeatureCards.tsx",
+    "components/DocumentsSections.tsx",
+    // 資料詳細の共通シェル / 状態カード（中身は従来と同じ共通クラスを使う）
+    "components/DocumentDetailHeader.tsx",
+    "components/DocumentStateCard.tsx",
   ]);
   const users = execFileSync(
     "grep",

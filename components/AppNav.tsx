@@ -15,8 +15,8 @@ import type { AppNavViewer } from "@/lib/appNavViewer";
 /**
  * ナビゲーションは「Plan 中心」の2階層:
  *   - グローバル階層（/mypage・/account 等、Plan context 無し）: Home / ＋ 新しく始める / Menu
- *   - Plan 階層（/plans/[id]/...）: ← All Plans / Plan Home / Chat / Worksheet / My Plan / My Karte / Menu
- * Chat / Worksheet / My Plan / My Karte はすべて Plan ごとの機能なので、グローバルには常設しない。
+ *   - Plan 階層（/plans/[id]/...）: ← All Plans / Plan Home / Chat / Worksheet / My Plan / Documents / Menu
+ * Chat / Worksheet / My Plan / Documents はすべて Plan ごとの機能なので、グローバルには常設しない。
  * 「＋ 新しく始める」は「新しい留学Plan / AI相談 / Worksheet」の総合入口（既存 Plan を選んで開くだけ。
  * 新しい chat_session や Worksheet instance は作らない）。
  *
@@ -218,7 +218,7 @@ function isPlanChatRoute(pathname: string): boolean {
 }
 
 /**
- * Menu の「My Karte」の遷移先（既存の context-aware routing。挙動は変更しない）:
+ * Menu の「Documents」の遷移先（既存の context-aware routing。挙動も内部名も変更しない）:
  *   1) いま /plans/[id]/... を見ていて、その id が本人の Plan → その Plan の Documents
  *   2) Plan がちょうど 1 件 → その Plan の Documents
  *   3) それ以外 → /mypage
@@ -239,7 +239,8 @@ export function planNavItems(
     { key: "chat", label: "Chat", href: `/plans/${planId}/chat`, icon: ChatIcon },
     { key: "worksheet", label: "Worksheet", href: `/plans/${planId}/worksheet`, icon: WorksheetIcon },
     { key: "myPlan", label: "My Plan", href: `/plans/${planId}/my-plan`, icon: MyPlanIcon },
-    { key: "myKarte", label: "My Karte", href: `/plans/${planId}/documents`, icon: DocStackIcon },
+    // key / resolveMyKarteHref などの内部名は従来のまま。表示名だけ Documents に変更している。
+    { key: "myKarte", label: "Documents", href: `/plans/${planId}/documents`, icon: DocStackIcon },
   ];
 }
 
@@ -755,9 +756,9 @@ function MenuPanelList({
       <Link href={myKarteHref} onClick={onNavigate} className={rowClass}>
         <DocStackIcon className="h-[22px] w-[22px] shrink-0 text-[#73757d]" />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm text-[#172033]">My Karte</span>
+          <span className="block text-sm text-[#172033]">Documents</span>
           <span className="mt-0.5 block text-xs text-worksheet-secondary">
-            {hasNoPlans ? "Planを作成すると使えます" : "留学について整理した内容や資料"}
+            {hasNoPlans ? "Planを作成すると使えます" : "留学準備の資料をまとめる"}
           </span>
         </span>
         <ChevronRightIcon className="h-[18px] w-[18px] shrink-0 text-[#73757d]" />
@@ -832,7 +833,7 @@ function MobileBottomNav({
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-worksheet-border bg-worksheet-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
       {inPlan && planId ? (
-        // Plan 階層: Plan Home / Chat / Worksheet / My Plan（My Karte は Menu 内へ・§22）
+        // Plan 階層: Plan Home / Chat / Worksheet / My Plan（Documents は Menu 内へ・§22）
         planNavItems(planId)
           .slice(0, 4)
           .map((item) => (
@@ -889,7 +890,7 @@ function MobileStartTrigger({ navData, userId }: { navData: PlanNavData; userId:
 }
 
 /**
- * mobile の Menu popover（既存パターンのまま。My Karte / Account / Sign out）。
+ * mobile の Menu popover（既存パターンのまま。Documents / Account / Sign out）。
  */
 function MobileMenuButton({
   avatarUrl,
@@ -940,7 +941,7 @@ function MobileMenuButton({
             >
               <DocStackIcon className="h-[18px] w-[18px] shrink-0 text-[#73757d]" />
               <span className="min-w-0 flex-1">
-                <span className="block">My Karte</span>
+                <span className="block">Documents</span>
                 {hasNoPlans && (
                   <span className="block text-[10px] text-worksheet-secondary">
                     Planを作成すると使えます

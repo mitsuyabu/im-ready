@@ -164,10 +164,12 @@ export default function ParentExplanationShare({
     }
   }
 
+  // 共有ボタンもサービス共通の .btn-primary / .btn-quiet に揃える
+  // （共有の発行・停止・LINE の処理そのものは変更していない）。
   const primaryButtonClass =
-    "inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#161616] px-5 py-3 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#000] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto";
+    "btn-primary min-h-[44px] w-full disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto";
   const secondaryButtonClass =
-    "inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[#1e2b3d] px-5 py-2.5 text-sm font-medium text-[#172033] transition-colors duration-150 hover:bg-[#1e2b3d]/[0.06] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent sm:w-auto";
+    "btn-quiet min-h-[44px] w-full disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto";
 
   // LINE 公式 URL スキームへの共有 URL。issued（発行直後、raw URL が React state にある間）
   // だけ組み立てる。active/expired では raw URL が無いので null のまま = LINE ボタンを出さない。

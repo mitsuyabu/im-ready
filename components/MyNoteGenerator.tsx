@@ -87,10 +87,13 @@ export default function MyNoteGenerator({
     if (isRegenerate) setNotice("更新しました。");
   }
 
+  // ボタンはサービス共通の .btn-primary / .btn-quiet に揃える
+  // （以前は資料ごとに bg-[#161616] の独自ボタンを持っていた）。
+  // タップ領域（44px）と mobile の全幅だけ、この画面の事情として足す。
   const primaryButtonClass =
-    "inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#161616] px-5 py-3 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#000] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto";
+    "btn-primary min-h-[44px] w-full disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto";
   const secondaryButtonClass =
-    "inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[#1e2b3d] px-5 py-2.5 text-sm font-medium text-[#172033] transition-colors duration-150 hover:bg-[#1e2b3d]/[0.06] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent sm:w-auto";
+    "btn-quiet min-h-[44px] w-full disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto";
 
   // ---- 未生成 ----
   if (body === null) {

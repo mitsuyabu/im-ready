@@ -7,9 +7,8 @@ import { buildDocumentsKarteView } from "@/lib/documentsKarteView";
 import { type PlanDocumentType } from "@/lib/planDocuments";
 import { PARENT_EXPLANATION_DEFAULT_TITLE } from "@/lib/parentExplanationPrompt";
 import { classifyShareStatus, type ShareStatusRow } from "@/lib/parentExplanationShare";
-import BrandLogo from "@/components/BrandLogo";
-import PlanContextLabel from "@/components/PlanContextLabel";
-import PlanBackLink from "@/components/PlanBackLink";
+import DocumentDetailShell from "@/components/DocumentDetailShell";
+import DocumentStateCard from "@/components/DocumentStateCard";
 import ParentExplanationBody from "@/components/ParentExplanationBody";
 import ParentExplanationGenerator from "@/components/ParentExplanationGenerator";
 import ParentExplanationShare from "@/components/ParentExplanationShare";
@@ -137,60 +136,35 @@ export default async function ParentExplanationDocumentPage({ params }: ParentEx
   const lastUpdated = isCreated && row ? formatLastUpdated(row.updated_at) : null;
 
   return (
-    <div className="min-h-dvh bg-worksheet-surface">
-      {/* lg以上ではAppNavの左sidebarにロゴがあるため、この上部barはmobileのみ。戻る導線は本文側に持つ。 */}
-      <header className="flex items-center border-b border-[#e9e3d8] px-4 py-3 sm:px-6 lg:hidden">
-        <BrandLogo href="/mypage" className="h-[35px] w-auto sm:h-[43px]" />
-      </header>
-
-      <div className="mx-auto max-w-6xl px-4 pt-8 pb-20 sm:px-6 sm:py-14 lg:px-8">
-        {/* Header（家族へ共有する資料。フォントは他画面と統一の sans） */}
-        <div className="border-b border-[#e9e3d8] pb-6">
-          <PlanBackLink href={`/plans/${planId}/documents`} label="My Karte へ戻る" />
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-            <div className="min-w-0">
-              <PlanContextLabel planTitle={plan.title} />
-              <p className="text-xs font-medium tracking-wide text-[#5f7050]">家族へ共有</p>
-              <h1 className="mt-1.5 text-[26px] font-bold leading-[1.25] tracking-tight text-[#172033] sm:text-[32px]">
-                {pageTitle}
-              </h1>
-              <p className="mt-2 text-base text-[#817b71]">
-                いま考えていることと、これからの計画をまとめました。
-              </p>
-            </div>
-            {lastUpdated && (
-              <p className="shrink-0 text-xs text-[#817b71] sm:mt-2">最終更新 {lastUpdated}</p>
-            )}
-          </div>
-        </div>
-
-        {docError ? (
-          <div className="mt-8 rounded-2xl border border-[#e9e3d8] bg-white p-6 sm:p-8">
-            <p className="text-base font-medium text-[#172033]">資料を読み込めませんでした。</p>
-            <p className="mt-3 text-sm leading-relaxed text-[#817b71]">
-              しばらくしてから再度お試しください。
-            </p>
-          </div>
-        ) : !row ? (
-          <ParentExplanationGenerator planId={planId} canGenerate={canGenerate} />
-        ) : parsedContent ? (
-          <>
-            <ParentExplanationBody body={parsedContent.body} hideLeadingTitle={pageTitle} />
-            {/* 家族へ見せる資料。本文と共有ブロックを視覚的に分ける。
-                共有操作（作成・停止・LINE）の fetch/state/security は ParentExplanationShare のまま変更しない。 */}
-            <ParentExplanationShare
-              planId={planId}
-              initialShareStatus={initialShareStatus}
-              initialExpiresAt={initialShareExpiresAt}
-            />
-          </>
-        ) : (
-          <div className="mt-8 rounded-2xl border border-[#e9e3d8] bg-white p-6 sm:p-8">
-            <p className="text-base font-medium text-[#172033]">この資料を表示できませんでした。</p>
-          </div>
-        )}
-      </div>
-    </div>
+    <DocumentDetailShell
+      planId={planId}
+      planTitle={plan.title}
+      role="伝える"
+      title={pageTitle}
+      description="いま考えていることと、これからの計画をまとめました。"
+      lastUpdatedText={lastUpdated}
+    >
+      {docError ? (
+        <DocumentStateCard
+          title="資料を読み込めませんでした。"
+          description="しばらくしてから再度お試しください。"
+        />
+      ) : !row ? (
+        <ParentExplanationGenerator planId={planId} canGenerate={canGenerate} />
+      ) : parsedContent ? (
+        <>
+          <ParentExplanationBody body={parsedContent.body} hideLeadingTitle={pageTitle} />
+          {/* 家族へ見せる資料。本文と共有ブロックを視覚的に分ける。
+              共有操作（作成・停止・LINE）の fetch/state/security は ParentExplanationShare のまま変更しない。 */}
+          <ParentExplanationShare
+            planId={planId}
+            initialShareStatus={initialShareStatus}
+            initialExpiresAt={initialShareExpiresAt}
+          />
+        </>
+      ) : (
+        <DocumentStateCard title="この資料を表示できませんでした。" />
+      )}
+    </DocumentDetailShell>
   );
 }

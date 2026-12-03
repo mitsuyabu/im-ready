@@ -164,7 +164,10 @@ export default async function SchoolComparisonPage({ params }: SchoolComparisonP
       <div className="mx-auto max-w-[1500px] px-4 pt-8 pb-20 sm:px-6 sm:py-14 lg:px-8">
         {/* Header（School Comparison 専用。フォントは他画面と統一の sans） */}
         <div className="border-b border-[#e5dfd6] pb-6">
-          <PlanBackLink href={`/plans/${planId}/documents`} label="My Karte へ戻る" />
+          {/* School Comparison の入口は My Plan（School & English セクション）へ移したので、
+              戻り先もそこに合わせる。URL（/plans/[planId]/documents/school-comparison）は
+              既存リンクのために変更していない。 */}
+          <PlanBackLink href={`/plans/${planId}/my-plan`} label="My Plan へ戻る" />
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
             <div className="min-w-0">

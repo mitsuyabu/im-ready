@@ -1,60 +1,64 @@
 import type { ReactNode } from "react";
 import PlanBackLink from "@/components/PlanBackLink";
-import { formatLastUpdated } from "@/lib/planActivity";
+import PlanContextLabel from "@/components/PlanContextLabel";
 
 /**
- * 各 Document detail 共通のヘッダー（Step 28）。
- *   ← My Karte へ戻る
- *   役割（考える / 整理する / 比べる / 伝える）  ← 控えめな eyebrow
+ * 各資料詳細ページ共通のヘッダー。
+ *
+ *   ← Documents へ戻る
+ *   （mobile のみ）Plan 名
+ *   役割（考える / 整理する / 伝える / 相談する）  ← 控えめな eyebrow
  *   タイトル
- *   1 行説明（常時表示）
- *   状態（最終更新 8月30日 / まだ作成されていません）
+ *   1 行説明
+ *                                         右上: 最終更新
  *
- * hooks を持たない純粋な表示コンポーネント。Server Component（detail page）から
- * 描画する。役割・タイトル・説明は lib/documentRoles.ts の
- * DOCUMENT_ROLE_DEFINITIONS から渡す。
+ * 文字は Plan Home / My Plan / Documents 一覧と同じ共通クラスだけで組む
+ * （.mk-eyebrow / .mk-page-title / .mk-text / .mk-meta）。このファイルで px を決めない。
+ * 以前は資料ごとに 27→34→44px の独自サイズ・独自の色コードを持っていて、
+ * 同じ階層の文字がページごとに違って見えていた。
  *
- * action スロットは PC で右上に置ける任意要素（Step 28 では未使用。生成／作り直しの
- * 操作は confirmation state を持つため Generator 内・本文下に残す。§51）。
+ * 区切りは薄い罫線 1 本（--mk-border）。資料ごとに違う色コードは使わない。
  *
- * fake status は出さない（§58/§59）: updatedAt が無い created 状態は「作成済み」、
- * 未 created は「まだ作成されていません」だけ。「新しい情報があります」等は出さない。
+ * hooks を持たない純粋な表示コンポーネント。Server Component（detail page）から描画する。
+ * fake status は出さない: 更新日は実データがあるときだけ。
  */
 export default function DocumentDetailHeader({
   planId,
+  planTitle,
   role,
   title,
   description,
-  updatedAt,
-  isCreated = false,
+  lastUpdatedText = null,
   action,
 }: {
   planId: string;
+  planTitle: string;
+  /** 「考える」「整理する」「伝える」「相談する」。 */
   role: string;
   title: string;
+  /** 1 行説明。 */
   description: string;
-  updatedAt?: string;
-  isCreated?: boolean;
+  /** formatLastUpdated 済みテキスト。無ければ出さない。 */
+  lastUpdatedText?: string | null;
+  /** PC で右上に置ける任意要素（現状は未使用）。 */
   action?: ReactNode;
 }) {
-  const status = isCreated
-    ? updatedAt
-      ? `最終更新 ${formatLastUpdated(updatedAt)}`
-      : "作成済み"
-    : "まだ作成されていません";
-
   return (
-    <div className="border-b border-worksheet-border pb-6">
-      <PlanBackLink href={`/plans/${planId}/documents`} label="My Karte へ戻る" />
+    <div className="border-b border-[var(--mk-border)] pb-6">
+      <PlanBackLink href={`/plans/${planId}/documents`} label="Documents へ戻る" />
 
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0">
-          <p className="text-xs tracking-wide text-worksheet-secondary">{role}</p>
-          <h1 className="mt-1 text-2xl font-bold text-worksheet-primary sm:text-3xl">{title}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-worksheet-secondary">{description}</p>
-          <p className="mt-3 text-xs text-worksheet-secondary">{status}</p>
+          <PlanContextLabel planTitle={planTitle} />
+          <p className="mk-eyebrow">{role}</p>
+          <h1 className="mk-page-title mt-1.5 break-words">{title}</h1>
+          <p className="mk-text mt-2 text-[var(--mk-sub)]">{description}</p>
         </div>
-        {action ? <div className="hidden shrink-0 sm:block">{action}</div> : null}
+
+        <div className="flex shrink-0 items-center gap-3 sm:mt-2">
+          {lastUpdatedText && <p className="mk-meta">最終更新 {lastUpdatedText}</p>}
+          {action}
+        </div>
       </div>
     </div>
   );

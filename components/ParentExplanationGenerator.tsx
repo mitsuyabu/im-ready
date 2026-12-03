@@ -112,7 +112,8 @@ export default function ParentExplanationGenerator({
           type="button"
           onClick={handleGenerate}
           disabled={status === "generating"}
-          className="inline-flex items-center gap-2 rounded-full bg-[#161616] px-5 py-3 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#000] disabled:cursor-not-allowed disabled:opacity-40"
+          /* サービス共通の主要ボタン（.btn-primary）。タップ領域だけこの画面で足す。 */
+          className="btn-primary min-h-[44px] disabled:cursor-not-allowed disabled:opacity-40"
         >
           {status === "generating"
             ? "作成中…"

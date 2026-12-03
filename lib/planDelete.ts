@@ -39,7 +39,7 @@ export const PLAN_DELETE_ITEMS = [
   "カルテ（整理された情報）",
   "My Plan の内容",
   "ワークシートの回答",
-  "My Karte の資料（My Note・留学計画書・学校比較・親向け説明・相談シート）",
+  "Documents の資料（My Note・留学計画書・学校比較・親向け説明・相談シート）",
   "比較ボードで並べた候補案（この端末に保存されている分）",
 ] as const;
 

@@ -347,6 +347,29 @@ textarea::placeholder {
     color: var(--mk-sub);
   }
 
+  /**
+   * 資料カードのタイトル（Documents の各資料名）。カード内で最初に目に入る要素なので、
+   * 汎用の .mk-card-title（16px）より一段大きい。目安 18〜20px。
+   */
+  .mk-doc-title {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--mk-ink);
+  }
+
+  /**
+   * 件数・作成状況などの小さなメタ情報。.mk-sub-text より一段小さく、
+   * 数字が拾えるよう少しだけ太くする（薄くしすぎない）。
+   */
+  .mk-meta {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--mk-sub);
+  }
+
   /** 詳細画面への導線。 */
   .mk-link {
     font-size: 14px;
@@ -373,6 +396,9 @@ textarea::placeholder {
     .mk-value,
     .mk-value-empty {
       font-size: 18px;
+    }
+    .mk-doc-title {
+      font-size: 20px;
     }
   }
 

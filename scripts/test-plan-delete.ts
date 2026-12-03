@@ -208,7 +208,8 @@ console.log("Test 4: ダイアログの文言");
 {
   assert(PLAN_DELETE_IRREVERSIBLE_NOTE.includes("取り消せません"), "取り消せないことを明記している");
   assert(PLAN_DELETE_ITEMS.length >= 5, "消えるものを列挙している");
-  for (const needle of ["チャット", "カルテ", "My Plan", "ワークシート", "My Karte"]) {
+  // 画面名の変更（My Karte → Documents）に合わせて、ダイアログの文言もそろえている。
+  for (const needle of ["チャット", "カルテ", "My Plan", "ワークシート", "Documents"]) {
     assert(
       PLAN_DELETE_ITEMS.some((item) => item.includes(needle)),
       `消えるものに「${needle}」が含まれている`,

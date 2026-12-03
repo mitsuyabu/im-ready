@@ -32,6 +32,8 @@ import type {
 
 export type MyPlanSectionId =
   | "goals"
+  /** AI相談 / Worksheet で整理した希望・条件（read-only。Karte 側が正本）。 */
+  | "conditions"
   | "destination"
   | "accommodation"
   | "school"
@@ -46,9 +48,17 @@ export type MyPlanSectionMeta = {
   subtitle: string;
 };
 
-/** 固定セクション（順序も固定）。「どこにいるか → どう住むか → 何を学ぶか → どう働くか」の流れ（§17）。 */
+/**
+ * 固定セクション（順序も固定）。「何をしたいか → どんな条件か → どこにいるか → どう住むか →
+ * 何を学ぶか → どう働くか」の流れ（§17）。
+ *
+ * conditions は今回の試験的な再設計で追加した読み取り専用のセクション。
+ * My Karte の Study Plan（lib/karteConditionSlots.ts）をそのまま My Plan 側に集約したもので、
+ * 既存セクションの順序・id・英語名は変えていない（PLAN OUTLINE のアンカーも従来どおり）。
+ */
 export const MY_PLAN_SECTIONS: MyPlanSectionMeta[] = [
   { id: "goals", enName: "Goals", subtitle: "この留学で実現したいこと" },
+  { id: "conditions", enName: "Conditions", subtitle: "AI相談とWorksheetで整理した希望・条件" },
   { id: "destination", enName: "Destination", subtitle: "暮らしたい場所、行ってみたい場所" },
   { id: "accommodation", enName: "Accommodation", subtitle: "どこで、どんなふうに暮らすか" },
   { id: "school", enName: "School & English", subtitle: "学校と英語についての計画" },

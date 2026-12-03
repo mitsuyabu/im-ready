@@ -80,35 +80,25 @@ const SCREENS = [
     label_: null,
   },
   {
-    label: "資料詳細 / My Note",
-    file: "app/plans/[planId]/documents/my-note/page.tsx",
-    href: "href={`/plans/${planId}/documents`}",
-    label_: 'label="My Karte へ戻る"',
-  },
-  {
-    label: "資料詳細 / 相談シート",
-    file: "app/plans/[planId]/documents/consultation-sheet/page.tsx",
-    href: "href={`/plans/${planId}/documents`}",
-    label_: 'label="My Karte へ戻る"',
-  },
-  {
+    // 入口（School Comparison の一覧）が My Plan へ移ったので、戻り先もそこに合わせる。
+    // URL（/plans/[planId]/documents/school-comparison）は既存リンクのため変えていない。
     label: "資料詳細 / 学校比較",
     file: "app/plans/[planId]/documents/school-comparison/page.tsx",
-    href: "href={`/plans/${planId}/documents`}",
-    label_: 'label="My Karte へ戻る"',
+    href: "href={`/plans/${planId}/my-plan`}",
+    label_: 'label="My Plan へ戻る"',
   },
-  {
-    label: "資料詳細 / 学習計画",
-    file: "app/plans/[planId]/documents/study-plan/page.tsx",
-    href: "href={`/plans/${planId}/documents`}",
-    label_: 'label="My Karte へ戻る"',
-  },
-  {
-    label: "資料詳細 / 家族への説明",
-    file: "app/plans/[planId]/documents/parent-explanation/page.tsx",
-    href: "href={`/plans/${planId}/documents`}",
-    label_: 'label="My Karte へ戻る"',
-  },
+] as const;
+
+/**
+ * 資料詳細 4 画面は、ページごとに PlanBackLink を書くのをやめ、共通の
+ * DocumentDetailShell → DocumentDetailHeader 経由で戻る導線を持つようになった。
+ * 遷移先・文言は従来どおり（/plans/[planId]/documents ＋「Documents へ戻る」）。
+ */
+const SHELL_SCREENS = [
+  ["資料詳細 / My Note", "app/plans/[planId]/documents/my-note/page.tsx"],
+  ["資料詳細 / 相談シート", "app/plans/[planId]/documents/consultation-sheet/page.tsx"],
+  ["資料詳細 / 学習計画", "app/plans/[planId]/documents/study-plan/page.tsx"],
+  ["資料詳細 / 家族への説明", "app/plans/[planId]/documents/parent-explanation/page.tsx"],
 ] as const;
 
 console.log("Test 1: 見た目・余白・タップ領域は共通コンポーネントだけが決める");
@@ -192,10 +182,22 @@ console.log("Test 3: 対象画面が共通コンポーネントを使ってい�
     "AI相談も共通コンポーネントから import している",
   );
   const detailHeader = stripComments(read("components/DocumentDetailHeader.tsx"));
-  assert(
-    detailHeader.includes("<PlanBackLink"),
-    "共通の DocumentDetailHeader も同じコンポーネントを使う（将来使われたときにズレない）",
-  );
+  assert(detailHeader.includes("<PlanBackLink"), "共通の DocumentDetailHeader も同じコンポーネントを使う");
+  // 資料詳細はシェル経由。ページ側で個別に戻る導線を書かない（ズレようがない形にする）。
+  const shell = stripComments(read("components/DocumentDetailShell.tsx"));
+  assert(shell.includes("<DocumentDetailHeader"), "DocumentDetailShell がヘッダーごと戻る導線を持つ");
+  for (const [label, file] of SHELL_SCREENS) {
+    const code = stripComments(read(file));
+    assert(code.includes("<DocumentDetailShell"), `${label} は共通シェルを使う`);
+    assert(
+      code.includes('from "@/components/DocumentDetailShell"'),
+      `${label} は共通シェルを import している`,
+    );
+    assert(
+      !code.includes("<PlanBackLink"),
+      `${label} はページ側で戻る導線を書いていない（シェルに一本化）`,
+    );
+  }
 }
 
 console.log("Test 4: 遷移先・文言を変えていない（ナビゲーションの階層はそのまま）");
@@ -218,9 +220,9 @@ console.log("Test 4: 遷移先・文言を変えていない（ナビゲーシ�
   );
   assert(
     stripComments(read("components/DocumentDetailHeader.tsx")).includes(
-      '<PlanBackLink href={`/plans/${planId}/documents`} label="My Karte へ戻る" />',
+      '<PlanBackLink href={`/plans/${planId}/documents`} label="Documents へ戻る" />',
     ),
-    "DocumentDetailHeader の遷移先は My Karte のまま",
+    "DocumentDetailHeader の遷移先・文言は従来どおり（資料詳細 4 画面はここを通る）",
   );
 }
 

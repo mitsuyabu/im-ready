@@ -8,9 +8,8 @@ import { canGenerateStudyPlan } from "@/lib/studyPlanPrompt";
 import { parseStudyPlanContent } from "@/lib/studyPlanGenerator";
 import { type PlanDocumentType } from "@/lib/planDocuments";
 import { DOCUMENT_ROLE_DEFINITIONS } from "@/lib/documentRoles";
-import BrandLogo from "@/components/BrandLogo";
-import PlanContextLabel from "@/components/PlanContextLabel";
-import PlanBackLink from "@/components/PlanBackLink";
+import DocumentDetailShell from "@/components/DocumentDetailShell";
+import DocumentStateCard from "@/components/DocumentStateCard";
 import StudyPlanGenerator from "@/components/StudyPlanGenerator";
 
 export const metadata: Metadata = {
@@ -46,6 +45,7 @@ type PlanDocumentRow = {
  * My Note detail との違い:
  * - 参照する type と view/prompt/component が study_plan 用。
  * - 共有UI（ParentExplanationShare / document_shares）は一切出さない。Study Plan は private。
+ * - ページの地・最大幅・余白・戻る導線・タイトルまわりは DocumentDetailShell が 1 か所で持つ。
  * - proposal / 候補校カード / schools data / School Comparison UI は一切出さない。
  */
 export default async function StudyPlanPage({ params }: StudyPlanPageProps) {
@@ -94,53 +94,28 @@ export default async function StudyPlanPage({ params }: StudyPlanPageProps) {
     parsedContent && row?.updated_at ? formatLastUpdated(row.updated_at) : null;
 
   return (
-    <div className="min-h-dvh bg-worksheet-surface">
-      {/* lg以上ではAppNavの左sidebarにロゴがあるため、この上部barはmobileのみ。戻る導線は本文側に持つ。 */}
-      <header className="flex items-center border-b border-[#e5dfd6] px-4 py-3 sm:px-6 lg:hidden">
-        <BrandLogo href="/mypage" className="h-[35px] w-auto sm:h-[43px]" />
-      </header>
-
-      <div className="mx-auto max-w-5xl px-4 pt-8 pb-20 sm:px-6 sm:py-14 lg:px-8">
-        {/* Header（Study Plan 専用。フォントは他画面と統一の sans） */}
-        <div className="border-b border-[#e5dfd6] pb-6">
-          <PlanBackLink href={`/plans/${planId}/documents`} label="My Karte へ戻る" />
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-            <div className="min-w-0">
-              <PlanContextLabel planTitle={plan.title} />
-              <p className="text-xs font-medium tracking-wide text-[#5f7050]">{roleDef.role}</p>
-              <h1 className="mt-1 text-[27px] font-bold tracking-tight text-[#172033] sm:text-[34px] lg:text-[44px]">
-                Study Plan
-              </h1>
-              <p className="mt-2 text-base text-[#625f59]">
-                現在考えている留学条件を整理したプランです。
-              </p>
-            </div>
-            {lastUpdated && (
-              <p className="shrink-0 text-xs text-[#8a8578] sm:mt-3">最終更新 {lastUpdated}</p>
-            )}
-          </div>
-        </div>
-
-        {docError ? (
-          <div className="mt-8 rounded-2xl border border-[#e5dfd6] bg-white p-6 sm:p-8">
-            <p className="text-base font-medium text-[#172033]">Study Plan を読み込めませんでした。</p>
-            <p className="mt-3 text-sm leading-relaxed text-[#625f59]">
-              しばらくしてから再度お試しください。
-            </p>
-          </div>
-        ) : row && !parsedContent ? (
-          <div className="mt-8 rounded-2xl border border-[#e5dfd6] bg-white p-6 sm:p-8">
-            <p className="text-base font-medium text-[#172033]">この Study Plan を表示できませんでした。</p>
-          </div>
-        ) : (
-          <StudyPlanGenerator
-            planId={planId}
-            canGenerate={canGenerate}
-            initialBody={parsedContent?.body}
-          />
-        )}
-      </div>
-    </div>
+    <DocumentDetailShell
+      planId={planId}
+      planTitle={plan.title}
+      role={roleDef.role}
+      title="Study Plan"
+      description="現在考えている留学条件を整理したプランです。"
+      lastUpdatedText={lastUpdated}
+    >
+      {docError ? (
+        <DocumentStateCard
+          title="Study Plan を読み込めませんでした。"
+          description="しばらくしてから再度お試しください。"
+        />
+      ) : row && !parsedContent ? (
+        <DocumentStateCard title="この Study Plan を表示できませんでした。" />
+      ) : (
+        <StudyPlanGenerator
+          planId={planId}
+          canGenerate={canGenerate}
+          initialBody={parsedContent?.body}
+        />
+      )}
+    </DocumentDetailShell>
   );
 }
